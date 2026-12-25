@@ -375,6 +375,8 @@ h2 {
   color: rgba(255, 255, 255, 0.72);
 }
 .footer-bottom a {
+  display: inline;
+  margin: 0;
   color: rgba(255, 255, 255, 0.92);
   text-decoration: underline;
   text-underline-offset: 3px;
