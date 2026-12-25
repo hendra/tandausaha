@@ -1,10 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
-import { buildGoogleMapsEmbedUrl, buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
-import { PUBLIC_API_URL, PUBLIC_APP_URL } from '../lib/env';
+import Icon, { type IconName } from '../components/Icon.astro';
+import { buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
+import { PUBLIC_API_URL, PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 const { slug } = Astro.params;
 const apiBase = PUBLIC_API_URL;
 const appBase = PUBLIC_APP_URL;
+const dash = PUBLIC_DASHBOARD_URL;
 let business: any = null;
 let notFound = false;
 try {
@@ -31,318 +33,931 @@ const maskEmail = (email: string) => {
   const visible = local.slice(0, Math.min(2, local.length));
   return `${visible}***@${domain}`;
 };
+const maskPhone = (value: string) => {
+  const clean = value.trim();
+  if (!clean) return '';
+  if (clean.length <= 5) return '***';
+  return `${clean.slice(0, 4)}***${clean.slice(-3)}`;
+};
+const safeExternalUrl = (value: unknown) => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+};
 const waToken = wa ? encodeContact(wa) : null;
 const phoneToken = business?.phone ? encodeContact(String(business.phone)) : null;
 const emailToken = business?.email ? encodeContact(String(business.email)) : null;
-const safeWebsite =
-  typeof business?.website === 'string' && /^https?:\/\//i.test(business.website.trim())
-    ? business.website.trim()
-    : null;
-const safeLinkedinUrl =
-  typeof business?.linkedin === 'string' && /^https?:\/\//i.test(business.linkedin.trim())
-    ? business.linkedin.trim()
-    : null;
-const fullAddressParts = business
-  ? [
-      business.address,
-      business.village ? `Kel. ${business.village}` : '',
-      business.district ? `Kec. ${business.district}` : '',
-      business.regency,
-      business.province,
-    ].filter(Boolean)
-  : [];
-const fullAddressText = fullAddressParts.join(', ');
+const safeWebsite = safeExternalUrl(business?.website);
+const safeLinkedinUrl = safeExternalUrl(business?.linkedin);
+const safeFacebookUrl = safeExternalUrl(business?.facebook);
+const safeInstagramUrl = safeExternalUrl(business?.instagram);
+const safeTiktokUrl = safeExternalUrl(business?.tiktok);
+const safeThreadsUrl = safeExternalUrl(business?.threads);
+const verificationLabel =
+  business?.verificationBadge === 'documents_reviewed'
+    ? 'Dokumen ditinjau TandaUsaha'
+    : business?.verificationBadge === 'contact_verified'
+      ? 'Kontak terverifikasi'
+      : 'Dinyatakan oleh pemilik usaha';
+const verificationToneClass =
+  business?.verificationBadge === 'documents_reviewed'
+    ? 'trust-badge--reviewed'
+    : business?.verificationBadge === 'contact_verified'
+      ? 'trust-badge--contact'
+      : 'trust-badge--self';
+const verificationStatusLabels: Record<string, string> = {
+  pending: 'Menunggu peninjauan',
+  approved: 'Disetujui',
+  rejected: 'Ditolak',
+  revoked: 'Dicabut',
+};
+const verificationStatusLabel = business?.verificationStatus
+  ? verificationStatusLabels[business.verificationStatus] ?? business.verificationStatus
+  : '';
+const reviewDateLabel = business?.verificationReviewedAt
+  ? new Date(business.verificationReviewedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+  : '';
 const mapsLink = business ? buildGoogleMapsLink(business) : null;
-const mapsEmbedUrl = business ? buildGoogleMapsEmbedUrl(business) : null;
 const displayLocation =
   business && (business.regency || business.province)
     ? [business.regency, business.province].filter(Boolean).join(', ')
     : business?.location || '';
-const title = business ? `${business.name} - TandaUsaha` : 'Profil tidak ditemukan - TandaUsaha';
-const desc = business ? (business.tagline || business.description || `Profil bisnis ${business.name} di TandaUsaha.`).slice(0, 160) : 'Profil bisnis tidak ditemukan.';
-const jsonLd = business ? {
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  name: business.name,
-  description: business.description || business.tagline || undefined,
-  url: `${appBase}/${business.slug}`,
-  address: (business.address || business.regency || business.province)
-    ? {
-        '@type': 'PostalAddress',
-        streetAddress: business.address || undefined,
-        addressLocality: business.regency || business.location || undefined,
-        addressRegion: business.province || undefined,
-        addressCountry: 'ID',
+const locationValue = String(business?.location ?? '').trim();
+const showLocationRow = Boolean(locationValue && locationValue !== displayLocation);
+const catalog = Array.isArray(business?.catalog) ? business.catalog : [];
+const slotText = (slots: { open: string; close: string }[]) =>
+  slots.map((slot) => `${slot.open}-${slot.close}`).join(', ');
+const scheduleSummary = (() => {
+  const schedule = business?.openingHoursSchedule;
+  if (!schedule) return '';
+  const openDays = OPERATING_DAYS.filter((day) => schedule[day.key]?.isOpen && schedule[day.key]?.slots?.length);
+  if (openDays.length === 0) return 'Tutup sementara';
+  const firstHours = slotText(schedule[openDays[0].key].slots);
+  const sameHours = openDays.every((day) => slotText(schedule[day.key].slots) === firstHours);
+  if (!sameHours) return 'Jam buka mingguan';
+  if (openDays.length === 7) return `Setiap hari ${firstHours}`;
+  const indices = openDays.map((day) => OPERATING_DAYS.findIndex((item) => item.key === day.key));
+  const consecutive = indices.every((idx, i) => i === 0 || idx === indices[i - 1] + 1);
+  if (openDays.length === 1) return `${openDays[0].label} ${firstHours}`;
+  if (consecutive) return `${openDays[0].label}-${openDays[openDays.length - 1].label} ${firstHours}`;
+  return `${openDays.map((day) => day.short).join(', ')} ${firstHours}`;
+})();
+const hoursSummary = scheduleSummary || business?.openingHours?.trim() || '';
+const hasSchedule = Boolean(business?.openingHoursSchedule);
+const hasHours = Boolean(business && (business.openingHoursSchedule || business.openingHours));
+const hasLocation = Boolean(
+  business && (business.address || business.village || business.district || business.regency || business.province || business.location || mapsLink),
+);
+const hasContact = Boolean(waToken || phoneToken || emailToken || safeWebsite);
+const formatSocialDisplay = (value: string) =>
+  value.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+const socials = business
+  ? [
+      { name: 'Instagram', value: business.instagram ?? '', url: safeInstagramUrl, mark: 'IG' },
+      { name: 'Facebook', value: business.facebook ?? '', url: safeFacebookUrl, mark: 'FB' },
+      { name: 'TikTok', value: business.tiktok ?? '', url: safeTiktokUrl, mark: 'TT' },
+      { name: 'LinkedIn', value: business.linkedin ?? '', url: safeLinkedinUrl, mark: 'in' },
+      { name: 'Threads', value: business.threads ?? '', url: safeThreadsUrl, mark: 'Th' },
+    ]
+      .filter((social) => social.value)
+      .map((social) => ({ ...social, displayValue: formatSocialDisplay(social.value) }))
+  : [];
+const publicUrl = business ? `${appBase}/${business.slug}` : '';
+const displayUrl = publicUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const qrSrc = business ? `${apiBase}/api/public/business/${encodeURIComponent(business.slug)}/qr.svg` : '';
+let qrSvg = '';
+if (business) {
+  try {
+    const qrRes = await fetch(qrSrc);
+    if (qrRes.ok) {
+      const contentType = qrRes.headers.get('content-type') ?? '';
+      if (contentType.includes('image/svg+xml')) {
+        qrSvg = await qrRes.text();
       }
-    : undefined,
-  image: business.logoUrl || undefined,
-} : null;
+    }
+  } catch {
+    // Keep QR section with image fallback.
+  }
+}
+const shareText = business ? `${business.name} di TandaUsaha` : '';
+const shareWaUrl = business ? `https://wa.me/?text=${encodeURIComponent(`${shareText}: ${publicUrl}`)}` : '';
+const shareFbUrl = business ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicUrl)}` : '';
+const shareXUrl = business
+  ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(publicUrl)}`
+  : '';
+const tocItems: { href: string; label: string; icon: IconName }[] = [
+  { href: '#tentang', label: 'Tentang', icon: 'file-text' },
+  { href: '#katalog', label: 'Katalog', icon: 'package' },
+];
+if (hasLocation) tocItems.push({ href: '#lokasi', label: 'Lokasi', icon: 'map-pin' });
+if (hasHours) tocItems.push({ href: '#jam', label: 'Jam buka', icon: 'clock' });
+if (hasContact) tocItems.push({ href: '#kontak', label: 'Kontak', icon: 'message-circle' });
+if (socials.length > 0) tocItems.push({ href: '#sosial', label: 'Media sosial', icon: 'share' });
+const dayOfWeek: Record<string, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+const openingHoursSpecification =
+  business?.openingHoursSchedule
+    ? OPERATING_DAYS.flatMap((day) => {
+        const entry = business.openingHoursSchedule?.[day.key];
+        if (!entry?.isOpen || !Array.isArray(entry.slots)) return [];
+        return entry.slots
+          .filter((slot: any) => slot?.open && slot?.close)
+          .map((slot: any) => ({
+            '@type': 'OpeningHoursSpecification',
+            dayOfWeek: `https://schema.org/${dayOfWeek[day.key]}`,
+            opens: slot.open,
+            closes: slot.close,
+          }));
+      })
+    : [];
+const sameAs = business
+  ? [safeWebsite, safeInstagramUrl, safeFacebookUrl, safeTiktokUrl, safeLinkedinUrl, safeThreadsUrl].filter(
+      (value): value is string => Boolean(value),
+    )
+  : [];
+const areaServed = [business?.village, business?.district, business?.regency, business?.province]
+  .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+  .map((value) => ({ '@type': 'City', name: value.trim() }));
+const catalogOffers = catalog
+  .filter((item: any) => item?.name)
+  .map((item: any) => ({
+    '@type': 'Offer',
+    name: item.name,
+    ...(item.description ? { description: item.description } : {}),
+    ...(typeof item.priceMinor === 'number'
+      ? { price: (item.priceMinor / 100).toFixed(0), priceCurrency: 'IDR' }
+      : { availability: 'https://schema.org/InStock' }),
+    ...(item.imageUrl ? { image: item.imageUrl } : {}),
+    url: publicUrl,
+  }));
+const locationShort = business?.regency || business?.location || displayLocation || '';
+const locationSeo = displayLocation || business?.location || '';
+const title = business
+  ? `${business.name}${business.category ? ` - ${business.category}` : ''}${locationShort ? ` di ${locationShort}` : ''} | TandaUsaha`
+  : 'Profil tidak ditemukan - TandaUsaha';
+const desc = business
+  ? (() => {
+      const base = (business.description?.trim() || business.tagline?.trim() || '').replace(/\s+/g, ' ').trim();
+      const facts = [business.category?.trim(), locationSeo ? `di ${locationSeo}` : ''].filter(Boolean).join(' ');
+      const cta = catalog.length > 0
+        ? `Lihat katalog, jam buka, lokasi, dan kontak.`
+        : 'Lihat profil, jam buka, lokasi, dan kontak.';
+      if (base) {
+        const combined = `${base}${base.endsWith('.') ? '' : '.'} ${cta}`;
+        return (combined.length <= 160 ? combined : base).slice(0, 160);
+      }
+      return `${[business.name, facts].filter(Boolean).join(' - ')}. ${cta}`.slice(0, 160);
+    })()
+  : 'Profil bisnis tidak ditemukan.';
+const ogImage = business?.coverUrl || business?.logoUrl || undefined;
+const ogImageAlt = business ? `Profil ${business.name} di TandaUsaha` : undefined;
+const localBusinessId = publicUrl ? `${publicUrl}#business` : undefined;
+const jsonLd = business
+  ? {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          '@id': `${publicUrl}#webpage`,
+          url: publicUrl,
+          name: title,
+          description: desc,
+          inLanguage: 'id-ID',
+          about: { '@id': localBusinessId },
+          primaryImageOfPage: ogImage
+            ? { '@type': 'ImageObject', url: ogImage }
+            : undefined,
+        },
+        {
+          '@type': 'LocalBusiness',
+          '@id': localBusinessId,
+          name: business.name,
+          description: business.description?.trim() || business.tagline?.trim() || undefined,
+          url: publicUrl,
+          image: [business.coverUrl, business.logoUrl].filter(Boolean),
+          logo: business.logoUrl || undefined,
+          address:
+            business.address || business.regency || business.province || business.location
+              ? {
+                  '@type': 'PostalAddress',
+                  streetAddress: business.address || undefined,
+                  addressLocality: business.village || business.district || business.regency || business.location || undefined,
+                  addressRegion: business.province || undefined,
+                  addressCountry: 'ID',
+                }
+              : undefined,
+          areaServed: areaServed.length > 0 ? areaServed : undefined,
+          hasMap: mapsLink || undefined,
+          openingHoursSpecification: openingHoursSpecification.length > 0 ? openingHoursSpecification : undefined,
+          sameAs: sameAs.length > 0 ? sameAs : undefined,
+          hasOfferCatalog:
+            catalogOffers.length > 0
+              ? {
+                  '@type': 'OfferCatalog',
+                  name: `Katalog ${business.name}`,
+                  itemListElement: catalogOffers,
+                }
+              : undefined,
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${appBase}/` },
+            { '@type': 'ListItem', position: 2, name: 'Direktori Usaha', item: `${appBase}/direktori` },
+            { '@type': 'ListItem', position: 3, name: business.name, item: publicUrl },
+          ],
+        },
+      ],
+    }
+  : null;
 ---
-<Base title={title} description={desc}>
+<Base title={title} description={desc} image={ogImage} imageAlt={ogImageAlt} noindex={!business}>
   {business && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} slot="head" />}
-  <section class="section" style="padding-top:28px">
+  <section class="section profile-page">
     <div class="container">
-      <div style="margin-bottom:16px">
-        <a class="small" style="font-weight:700;color:var(--muted)" href="/direktori">← Kembali ke direktori</a>
-      </div>
+      <nav class="profile-breadcrumb" aria-label="Breadcrumb">
+        <a href="/direktori">Direktori</a>
+        <span aria-hidden="true">/</span>
+        {business?.category && (
+          <>
+            <span>{business.category}</span>
+            <span aria-hidden="true">/</span>
+          </>
+        )}
+        <span class="profile-breadcrumb-current" aria-current="page">{business?.name ?? 'Profil tidak ditemukan'}</span>
+      </nav>
 
       {!business ? (
-        <div class="card" style="text-align:center;padding:40px 24px">
-          <h1 style="font-size:clamp(24px,4vw,32px);margin-bottom:8px">Profil tidak ditemukan</h1>
-          <p class="muted" style="margin:0 auto 20px;max-width:420px">Halaman bisnis ini tidak tersedia atau belum dipublikasikan.</p>
+        <div class="card profile-empty">
+          <span class="profile-empty-icon" aria-hidden="true">
+            <Icon name="search-x" size={26} />
+          </span>
+          <h1>Profil tidak ditemukan</h1>
+          <p>Halaman bisnis ini tidak tersedia atau belum dipublikasikan.</p>
           <a class="btn btn-primary" href="/direktori">Jelajahi direktori usaha</a>
         </div>
       ) : (
-        <div class="stack" style="display:flex;flex-direction:column;gap:22px">
-          <div class="profile-hero">
-            {business.coverUrl ? (
-              <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} decoding="async" />
-            ) : (
-              <div class="profile-cover"></div>
-            )}
-            <div class="profile-body">
-              <div class="profile-head">
-                <div class="profile-id">
+        <div class="profile-stack">
+          <header class="profile-hero">
+            <div class="profile-cover-wrap">
+              {business.coverUrl ? (
+                <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} decoding="async" />
+              ) : (
+                <div class="profile-cover profile-cover--fallback" aria-hidden="true"></div>
+              )}
+            </div>
+            <div class="profile-hero-body">
+              <div class="profile-identity">
+                <div class="profile-logo-frame">
                   {business.logoUrl ? (
-                    <img class="avatar" src={business.logoUrl} alt={`Logo ${business.name}`} decoding="async" />
+                    <img
+                      class="profile-logo"
+                      src={business.logoUrl}
+                      alt={`Logo ${business.name}`}
+                      width="96"
+                      height="96"
+                      decoding="async"
+                    />
                   ) : (
-                    <div class="avatar" style="display:grid;place-items:center;font-weight:800;color:var(--brand-dark);font-size:24px">
+                    <div class="profile-logo profile-logo--fallback" aria-hidden="true">
                       {(business.name?.trim()[0] || 'T').toUpperCase()}
                     </div>
                   )}
-                  <div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-                      <span class="pill" style="margin:0">Profil bisnis</span>
-                      {business.verificationBadge === 'documents_reviewed' && (
-                        <span class="pill" style="margin:0;background:rgba(255,194,75,.28);color:#8a5a00">
-                          Dokumen ditinjau TandaUsaha
+                </div>
+                <div class="profile-identity-text">
+                  <div class="profile-badges">
+                    <span class={`trust-badge ${verificationToneClass}`}>
+                      <Icon name="shield-check" size={14} />
+                      {verificationLabel}
+                    </span>
+                    {business.category && <span class="profile-category">{business.category}</span>}
+                  </div>
+                  <h1 class="profile-title">{business.name}</h1>
+                  {business.tagline && <p class="profile-tagline">{business.tagline}</p>}
+                  {(displayLocation || hoursSummary) && (
+                    <div class="profile-meta">
+                      {displayLocation && (
+                        <span class="profile-meta-item">
+                          <Icon name="map-pin" size={16} />
+                          {displayLocation}
+                        </span>
+                      )}
+                      {hoursSummary && (
+                        <span class="profile-meta-item">
+                          <Icon name="clock" size={16} />
+                          {hoursSummary}
                         </span>
                       )}
                     </div>
-                    <h1 style="font-size:clamp(24px,5vw,36px);margin-bottom:4px">{business.name}</h1>
-                    {business.tagline && (
-                      <div style="font-size:15.5px;font-weight:600;color:var(--ink);margin-bottom:4px">
-                        {business.tagline}
-                      </div>
-                    )}
-                    <div class="muted" style="font-size:14.5px;font-weight:600">
-                      {business.category || 'Usaha'}{displayLocation ? ` · ${displayLocation}` : ''}
-                    </div>
-                  </div>
-                </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-                  {waToken && (
-                    <button type="button" class="btn btn-primary" data-action-contact="wa" data-c={waToken}>
-                      Chat WhatsApp
-                    </button>
-                  )}
-                  {phoneToken && (
-                    <button type="button" class="btn btn-secondary" data-action-contact="tel" data-c={phoneToken}>
-                      Telepon
-                    </button>
                   )}
                 </div>
               </div>
 
-              {business.description && (
-                <p style="margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);max-width:800px;line-height:1.65">
-                  {business.description}
-                </p>
-              )}
+              <div class="profile-actions">
+                {waToken && (
+                  <button type="button" class="btn btn-primary" data-action-contact="wa" data-c={waToken}>
+                    <Icon name="message-circle" size={18} />
+                    Chat WhatsApp
+                  </button>
+                )}
+                {phoneToken && (
+                  <button type="button" class="btn btn-secondary" data-action-contact="tel" data-c={phoneToken}>
+                    <Icon name="phone" size={17} />
+                    Telepon
+                  </button>
+                )}
+                {emailToken && (
+                  <button type="button" class="btn btn-secondary" data-action-contact="email" data-c={emailToken}>
+                    <Icon name="mail" size={17} />
+                    Email
+                  </button>
+                )}
+                {safeWebsite && (
+                  <a class="btn btn-secondary" href={safeWebsite} target="_blank" rel="noopener dofollow">
+                    <Icon name="globe" size={17} />
+                    Website
+                  </a>
+                )}
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  data-share-profile
+                  data-share-url={publicUrl}
+                  data-share-title={business.name}
+                >
+                  <Icon name="share" size={17} />
+                  Bagikan
+                </button>
+              </div>
             </div>
-          </div>
+          </header>
+
+          <nav class="profile-toc" aria-label="Navigasi bagian profil">
+            {tocItems.map((item) => (
+              <a class="profile-toc-link" href={item.href}>
+                <Icon name={item.icon} size={15} />
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
           <div class="profile-layout">
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px">
-                <h2 style="font-size:22px;margin:0">Katalog</h2>
-                {business.catalog.length > 0 && (
-                  <span class="badge">{business.catalog.length} item</span>
-                )}
-              </div>
+            <div class="profile-main">
+              <section class="card profile-section" id="tentang" aria-labelledby="tentang-title">
+                <div class="profile-section-head">
+                  <div class="profile-section-title">
+                    <span class="profile-section-icon" aria-hidden="true">
+                      <Icon name="file-text" size={18} />
+                    </span>
+                    <h2 class="section-title" id="tentang-title">Tentang bisnis</h2>
+                  </div>
+                </div>
+                <dl class="about-list">
+                  <div class="about-item">
+                    <dt>Tagline</dt>
+                    <dd class="about-tagline-value">
+                      {business.tagline ? business.tagline : <span class="profile-empty-text">Belum diisi.</span>}
+                    </dd>
+                  </div>
+                  <div class="about-item">
+                    <dt>Deskripsi</dt>
+                    <dd class={business.description ? 'about-description' : ''}>
+                      {business.description ? business.description : <span class="profile-empty-text">Belum diisi.</span>}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
 
-              {business.catalog.length === 0 ? (
-                <p class="muted">Belum ada item katalog yang ditampilkan.</p>
-              ) : (
-                <div class="catalog-grid">
-                  {business.catalog.map((item: any) => (
-                    <div class="catalog-item" style="display:flex;flex-direction:column">
-                      {item.imageUrl ? (
-                        <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
-                      ) : (
-                        <div
-                          aria-hidden="true"
-                          style="height:150px;background:var(--brand-soft);display:grid;place-items:center;font-weight:800;font-size:28px;color:var(--brand-dark)"
-                        >
-                          {(item.name?.trim()[0] || 'P').toUpperCase()}
-                        </div>
-                      )}
-                      <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
-                        <div>
-                          <div style="font-weight:800;font-size:15px;margin-bottom:4px">{item.name}</div>
-                          {item.description && (
-                            <div class="small muted" style="line-height:1.5">{item.description}</div>
+              <section class="card profile-section" id="katalog" aria-labelledby="katalog-title">
+                <div class="profile-section-head">
+                  <div class="profile-section-title">
+                    <span class="profile-section-icon" aria-hidden="true">
+                      <Icon name="package" size={18} />
+                    </span>
+                    <h2 class="section-title" id="katalog-title">Katalog</h2>
+                  </div>
+                  {catalog.length > 0 && <span class="badge">{catalog.length} item</span>}
+                </div>
+                {catalog.length === 0 ? (
+                  <div class="profile-inline-empty">
+                    <Icon name="package" size={18} />
+                    <span>Belum ada item katalog yang ditampilkan.</span>
+                  </div>
+                ) : (
+                  <div class="catalog-grid">
+                    {catalog.map((item: any) => (
+                      <article class="catalog-item">
+                        <div class="catalog-media">
+                          {item.imageUrl ? (
+                            <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
+                          ) : (
+                            <div class="catalog-placeholder" aria-hidden="true">
+                              <span class="catalog-placeholder-mark">
+                                {(item.name?.trim()[0] || 'P').toUpperCase()}
+                              </span>
+                            </div>
                           )}
                         </div>
-                        <div style="font-weight:800;color:var(--brand-dark)">
-                          {item.priceMinor === null ? 'Hubungi untuk harga' : formatIDR(item.priceMinor)}
+                        <div class="catalog-body">
+                          <div>
+                            <h3 class="catalog-name">{item.name}</h3>
+                            {item.description && <p class="small muted catalog-desc">{item.description}</p>}
+                          </div>
+                          {typeof item.priceMinor !== 'number' ? (
+                            <div class="catalog-price catalog-price--ask">Hubungi untuk harga</div>
+                          ) : (
+                            <div class="catalog-price">{formatIDR(item.priceMinor)}</div>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {(hasLocation || hasHours) && (
+                <div class="profile-pair">
+                  {hasLocation && (
+                    <section class="card profile-section" id="lokasi" aria-labelledby="lokasi-title">
+                      <div class="profile-section-head">
+                        <div class="profile-section-title">
+                          <span class="profile-section-icon" aria-hidden="true">
+                            <Icon name="map-pin" size={18} />
+                          </span>
+                          <h2 class="section-title" id="lokasi-title">Lokasi</h2>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
 
-            <div style="display:flex;flex-direction:column;gap:16px">
-              <div class="card">
-                <h3 style="margin:0 0 14px">Kontak &amp; info</h3>
-                <dl style="margin:0;display:flex;flex-direction:column;gap:12px">
-                  {(fullAddressText || mapsLink) && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">Alamat &amp; Lokasi</dt>
-                      {fullAddressText && (
-                        <dd style="margin:2px 0 0;font-size:14px;line-height:1.5">{fullAddressText}</dd>
-                      )}
-                      {mapsEmbedUrl && (
-                        <div style="margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid var(--line)">
-                          <iframe
-                            title={`Peta lokasi ${business.name}`}
-                            src={mapsEmbedUrl}
-                            width="100%"
-                            height="180"
-                            style="border:0;display:block"
-                            loading="lazy"
-                            referrerpolicy="no-referrer-when-downgrade"
-                          />
+                      {displayLocation && (
+                        <div class="location-spot">
+                          <span class="location-spot-mark" aria-hidden="true">
+                            <Icon name="map-pin" size={20} />
+                          </span>
+                          <div class="location-spot-text">
+                            <span class="location-spot-label">Wilayah</span>
+                            <strong>{displayLocation}</strong>
+                          </div>
                         </div>
                       )}
+
+                      <dl class="fact-list">
+                        {business.address && (
+                          <div class="fact-row">
+                            <dt>Alamat</dt>
+                            <dd>{business.address}</dd>
+                          </div>
+                        )}
+                        {business.village && (
+                          <div class="fact-row">
+                            <dt>Kelurahan/Desa</dt>
+                            <dd>{business.village}</dd>
+                          </div>
+                        )}
+                        {business.district && (
+                          <div class="fact-row">
+                            <dt>Kecamatan</dt>
+                            <dd>{business.district}</dd>
+                          </div>
+                        )}
+                        {showLocationRow && (
+                          <div class="fact-row">
+                            <dt>Wilayah</dt>
+                            <dd>{business.location}</dd>
+                          </div>
+                        )}
+                      </dl>
+
                       {mapsLink && (
-                        <dd style="margin:8px 0 0;font-size:14px">
-                          <a class="btn btn-secondary btn-sm" href={mapsLink} target="_blank" rel="noopener noreferrer">
-                            Buka di Google Maps ↗
-                          </a>
-                        </dd>
+                        <a
+                          class="btn btn-secondary profile-map-btn"
+                          href={mapsLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Icon name="map-pin" size={17} />
+                          Buka di Google Maps
+                          <Icon name="external-link" size={15} />
+                        </a>
                       )}
-                    </div>
+                    </section>
                   )}
-                  {(business.openingHoursSchedule || business.openingHours) && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">Jam buka</dt>
-                      {business.openingHoursSchedule ? (
-                        <dd style="margin:4px 0 0;font-size:13.5px;display:flex;flex-direction:column;gap:4px">
+
+                  {hasHours && (
+                    <section class="card profile-section" id="jam" aria-labelledby="jam-title">
+                      <div class="profile-section-head">
+                        <div class="profile-section-title">
+                          <span class="profile-section-icon" aria-hidden="true">
+                            <Icon name="clock" size={18} />
+                          </span>
+                          <h2 class="section-title" id="jam-title">Jam operasional</h2>
+                        </div>
+                        {hasSchedule && <span class="hours-status" data-hours-status hidden></span>}
+                      </div>
+
+                      {hasSchedule ? (
+                        <dl class="hours-list" aria-label="Jadwal buka mingguan">
                           {OPERATING_DAYS.map((day) => {
                             const entry = business.openingHoursSchedule?.[day.key];
+                            const slotsText = entry?.isOpen && entry.slots?.length
+                              ? entry.slots.map((slot: any) => `${slot.open}-${slot.close}`).join(', ')
+                              : 'Tutup';
+                            const isClosed = !(entry?.isOpen && entry.slots?.length);
                             return (
-                              <div style="display:flex;justify-content:space-between;gap:12px">
-                                <span style="font-weight:600">{day.label}</span>
-                                <span class="muted">
-                                  {entry?.isOpen && entry.slots?.length
-                                    ? entry.slots.map((s: any) => `${s.open}–${s.close}`).join(', ')
-                                    : 'Tutup'}
-                                </span>
+                              <div
+                                class={`hours-row ${isClosed ? 'is-closed' : ''}`}
+                                data-hours-day={day.key}
+                              >
+                                <dt class="hours-day">
+                                  {day.label}
+                                  <span class="hours-today-tag">Hari ini</span>
+                                </dt>
+                                <dd class="hours-time">{slotsText}</dd>
                               </div>
                             );
                           })}
-                        </dd>
+                        </dl>
                       ) : (
-                        <dd style="margin:2px 0 0;font-size:14px">{business.openingHours}</dd>
+                        <div class="hours-note">
+                          <span class="hours-note-icon" aria-hidden="true">
+                            <Icon name="clock" size={18} />
+                          </span>
+                          <p>{business.openingHours}</p>
+                        </div>
                       )}
-                    </div>
+                    </section>
                   )}
-                  {emailToken && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">Email</dt>
-                      <dd style="margin:4px 0 0;font-size:14px">
-                        <span data-email-slot>
-                          <span>{maskEmail(String(business.email))}</span>{' '}
-                          <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;padding:3px 10px;font-size:12px" data-reveal-email={emailToken}>
-                            Tampilkan
-                          </button>
+                </div>
+              )}
+
+              {hasContact && (
+                <section class="card profile-section" id="kontak" aria-labelledby="kontak-title">
+                  <div class="profile-section-head">
+                    <div class="profile-section-title">
+                      <span class="profile-section-icon" aria-hidden="true">
+                        <Icon name="message-circle" size={18} />
+                      </span>
+                      <h2 class="section-title" id="kontak-title">Kontak</h2>
+                    </div>
+                  </div>
+                  {(waToken || phoneToken || emailToken) && (
+                    <p class="contact-intro">
+                      Sebagian nomor dan email disamarkan. Tekan <strong>Tampilkan</strong> untuk melihat.
+                    </p>
+                  )}
+                  <ul class="contact-list">
+                    {waToken && (
+                      <li class="contact-item">
+                        <span class="contact-icon" aria-hidden="true">
+                          <Icon name="message-circle" size={19} />
                         </span>
-                      </dd>
+                        <div class="contact-body">
+                          <span class="contact-label">WhatsApp</span>
+                          <div class="contact-value" data-contact-slot>
+                            <span class="contact-masked">{maskPhone(String(business.whatsapp))}</span>
+                            <button
+                              type="button"
+                              class="btn btn-secondary contact-reveal-btn"
+                              data-reveal-contact="wa"
+                              data-token={waToken}
+                            >
+                              Tampilkan
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    )}
+                    {phoneToken && (
+                      <li class="contact-item">
+                        <span class="contact-icon" aria-hidden="true">
+                          <Icon name="phone" size={18} />
+                        </span>
+                        <div class="contact-body">
+                          <span class="contact-label">Telepon</span>
+                          <div class="contact-value" data-contact-slot>
+                            <span class="contact-masked">{maskPhone(String(business.phone))}</span>
+                            <button
+                              type="button"
+                              class="btn btn-secondary contact-reveal-btn"
+                              data-reveal-contact="tel"
+                              data-token={phoneToken}
+                            >
+                              Tampilkan
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    )}
+                    {emailToken && (
+                      <li class="contact-item">
+                        <span class="contact-icon" aria-hidden="true">
+                          <Icon name="mail" size={18} />
+                        </span>
+                        <div class="contact-body">
+                          <span class="contact-label">Email</span>
+                          <div class="contact-value" data-contact-slot>
+                            <span class="contact-masked">{maskEmail(String(business.email))}</span>
+                            <button
+                              type="button"
+                              class="btn btn-secondary contact-reveal-btn"
+                              data-reveal-contact="email"
+                              data-token={emailToken}
+                            >
+                              Tampilkan
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    )}
+                    {safeWebsite && (
+                      <li class="contact-item">
+                        <span class="contact-icon" aria-hidden="true">
+                          <Icon name="globe" size={18} />
+                        </span>
+                        <div class="contact-body">
+                          <span class="contact-label">Website</span>
+                          <div class="contact-value">
+                            <a class="contact-website" href={safeWebsite} target="_blank" rel="noopener dofollow" title={safeWebsite}>
+                              <span>{formatSocialDisplay(safeWebsite)}</span>
+                              <Icon name="external-link" size={14} />
+                            </a>
+                          </div>
+                        </div>
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              )}
+
+              {socials.length > 0 && (
+                <section class="card profile-section" id="sosial" aria-labelledby="sosial-title">
+                  <div class="profile-section-head">
+                    <div class="profile-section-title">
+                      <span class="profile-section-icon" aria-hidden="true">
+                        <Icon name="share" size={18} />
+                      </span>
+                      <h2 class="section-title" id="sosial-title">Media sosial</h2>
                     </div>
-                  )}
-                  {safeWebsite && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">Website</dt>
-                      <dd style="margin:2px 0 0;font-size:14px">
-                        <a href={safeWebsite} target="_blank" rel="noopener dofollow">{safeWebsite}</a>
-                      </dd>
-                    </div>
-                  )}
-                  {business.instagram && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">Instagram</dt>
-                      <dd style="margin:2px 0 0;font-size:14px">{business.instagram}</dd>
-                    </div>
-                  )}
-                  {business.tiktok && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">TikTok</dt>
-                      <dd style="margin:2px 0 0;font-size:14px">{business.tiktok}</dd>
-                    </div>
-                  )}
-                  {business.linkedin && (
-                    <div>
-                      <dt class="small muted" style="font-weight:700">LinkedIn</dt>
-                      <dd style="margin:2px 0 0;font-size:14px">
-                        {safeLinkedinUrl ? (
-                          <a href={safeLinkedinUrl} target="_blank" rel="noopener noreferrer">{safeLinkedinUrl}</a>
+                  </div>
+                  <ul class="social-grid">
+                    {socials.map((social) => (
+                      <li>
+                        {social.url ? (
+                          <a
+                            class="social-card social-card--link"
+                            href={social.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span class="social-mark" aria-hidden="true">{social.mark}</span>
+                            <span class="social-info">
+                              <span class="social-name">{social.name}</span>
+                              <span class="social-handle" title={social.value}>{social.displayValue}</span>
+                            </span>
+                            <span class="social-open" aria-hidden="true">
+                              <Icon name="external-link" size={15} />
+                            </span>
+                          </a>
                         ) : (
-                          business.linkedin
+                          <div class="social-card">
+                            <span class="social-mark" aria-hidden="true">{social.mark}</span>
+                            <span class="social-info">
+                              <span class="social-name">{social.name}</span>
+                              <span class="social-handle" title={social.value}>{social.displayValue}</span>
+                            </span>
+                          </div>
                         )}
-                      </dd>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+
+            <aside class="profile-sidebar" aria-label="Informasi tambahan profil">
+              <section class="card profile-side-card" aria-labelledby="ringkasan-title">
+                <div class="side-head">
+                  <span class="profile-section-icon" aria-hidden="true">
+                    <Icon name="file-text" size={17} />
+                  </span>
+                  <h2 class="section-title" id="ringkasan-title">Ringkasan</h2>
+                </div>
+                <dl class="summary-list">
+                  <div class="summary-row">
+                    <dt>Status</dt>
+                    <dd>
+                      <span class={`trust-badge trust-badge--sm ${verificationToneClass}`}>
+                        <Icon name="shield-check" size={13} />
+                        {verificationLabel}
+                      </span>
+                    </dd>
+                  </div>
+                  {verificationStatusLabel && (
+                    <div class="summary-row">
+                      <dt>Peninjauan</dt>
+                      <dd>{verificationStatusLabel}</dd>
                     </div>
                   )}
+                  {reviewDateLabel && (
+                    <div class="summary-row">
+                      <dt>Ditinjau</dt>
+                      <dd>{reviewDateLabel}</dd>
+                    </div>
+                  )}
+                  {business.category && (
+                    <div class="summary-row">
+                      <dt>Kategori</dt>
+                      <dd>{business.category}</dd>
+                    </div>
+                  )}
+                  {displayLocation && (
+                    <div class="summary-row">
+                      <dt>Lokasi</dt>
+                      <dd>{displayLocation}</dd>
+                    </div>
+                  )}
+                  <div class="summary-row">
+                    <dt>ID bisnis</dt>
+                    <dd><span class="summary-code">/{business.slug}</span></dd>
+                  </div>
                 </dl>
-              </div>
+              </section>
 
-              <div class="card">
-                <h3 style="margin:0 0 8px">Transparansi</h3>
-                <p class="small muted" style="line-height:1.55">
-                  Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan absolut, atau persetujuan pemerintah.
+              <section class="card profile-side-card profile-qr-card" aria-labelledby="qr-title">
+                <div class="side-head">
+                  <span class="profile-section-icon" aria-hidden="true">
+                    <Icon name="qr-code" size={17} />
+                  </span>
+                  <h2 class="section-title" id="qr-title">QR profil</h2>
+                </div>
+                <p class="small muted profile-side-desc">Scan untuk membuka profil bisnis ini.</p>
+                <div class="profile-qr-box">
+                  {qrSvg ? (
+                    <div class="profile-qr-image profile-qr-svg" role="img" aria-label={`QR code profil ${business.name}`} set:html={qrSvg} />
+                  ) : (
+                    <img
+                      src={qrSrc}
+                      alt={`QR code profil ${business.name}`}
+                      width="180"
+                      height="180"
+                      loading="lazy"
+                      decoding="async"
+                      class="profile-qr-image"
+                    />
+                  )}
+                </div>
+                <p class="profile-qr-url">{displayUrl}</p>
+                <a class="btn btn-secondary profile-qr-download" href={qrSrc} download={`${business.slug}-qr.svg`}>
+                  Unduh QR
+                </a>
+              </section>
+
+              <section class="card profile-side-card" aria-labelledby="bagikan-title">
+                <div class="side-head">
+                  <span class="profile-section-icon" aria-hidden="true">
+                    <Icon name="share" size={17} />
+                  </span>
+                  <h2 class="section-title" id="bagikan-title">Bagikan profil</h2>
+                </div>
+                <p class="small muted profile-side-desc">
+                  Kirim tautan resmi bisnis ini ke pelanggan lewat WhatsApp atau media sosial.
                 </p>
-                {business.verificationReviewedAt && (
-                  <p class="small muted" style="margin-top:8px">
-                    Review terakhir: {new Date(business.verificationReviewedAt).toLocaleDateString('id-ID')}
-                  </p>
-                )}
-              </div>
-
-              <div class="card">
-                <h3 style="margin:0 0 6px">Laporkan profil</h3>
-                <p class="small muted" style="margin-bottom:12px">Laporkan jika profil ini melanggar atau menyamar.</p>
-                <form id="report-form">
-                  <textarea
-                    name="reason"
-                    required
-                    minlength="10"
-                    maxlength="2000"
-                    placeholder="Jelaskan alasan laporan..."
-                    style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;min-height:90px"
-                  ></textarea>
-                  <input
-                    name="reporterEmail"
-                    type="email"
-                    maxlength="254"
-                    placeholder="Email Anda (opsional)"
-                    style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;margin-top:8px"
-                  />
-                  <button class="btn btn-secondary btn-sm" style="margin-top:10px;width:100%" type="submit">
-                    Kirim laporan
+                <div class="share-box">
+                  <span class="share-url">{displayUrl}</span>
+                  <button type="button" class="btn btn-primary share-copy" data-copy-link={publicUrl}>
+                    <Icon name="copy" size={16} />
+                    <span data-copy-label>Salin tautan</span>
                   </button>
-                  <p id="report-msg" class="small muted" style="margin-top:8px"></p>
-                </form>
-              </div>
-            </div>
+                </div>
+                <div class="share-links" aria-label="Bagikan ke media sosial">
+                  <a class="share-chip" href={shareWaUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  <a class="share-chip" href={shareFbUrl} target="_blank" rel="noopener noreferrer">Facebook</a>
+                  <a class="share-chip" href={shareXUrl} target="_blank" rel="noopener noreferrer">X</a>
+                </div>
+              </section>
+
+              <section class="card profile-side-card profile-note" aria-labelledby="transparansi-title">
+                <div class="side-head">
+                  <span class="profile-section-icon" aria-hidden="true">
+                    <Icon name="shield-check" size={17} />
+                  </span>
+                  <h2 class="section-title" id="transparansi-title">Transparansi</h2>
+                </div>
+                <p class="small">
+                  Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen
+                  tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan
+                  absolut, atau persetujuan pemerintah.
+                </p>
+                <details class="report-details">
+                  <summary>Laporkan profil ini</summary>
+                  <p class="small">Sampaikan alasan yang jelas jika profil ini melanggar atau menyamar.</p>
+                  <form id="report-form" class="report-form">
+                    <label class="report-label" for="report-reason">Alasan laporan</label>
+                    <textarea
+                      id="report-reason"
+                      class="report-field"
+                      name="reason"
+                      required
+                      minlength="10"
+                      maxlength="2000"
+                      placeholder="Jelaskan alasan laporan..."
+                    ></textarea>
+                    <label class="report-label" for="report-email">Email Anda (opsional)</label>
+                    <input
+                      id="report-email"
+                      class="report-field"
+                      name="reporterEmail"
+                      type="email"
+                      maxlength="254"
+                      placeholder="nama@email.com"
+                      autocomplete="email"
+                    />
+                    <button class="btn btn-secondary report-submit" type="submit">
+                      Kirim laporan
+                    </button>
+                    <p id="report-msg" class="small muted report-msg" aria-live="polite"></p>
+                  </form>
+                </details>
+              </section>
+            </aside>
           </div>
+
+          <aside class="profile-claim" aria-label="Buat profil bisnis">
+            <span class="profile-claim-icon" aria-hidden="true">
+              <Icon name="store" size={22} />
+            </span>
+            <div class="profile-claim-copy">
+              <h2>Punya usaha seperti ini?</h2>
+              <p>Buat profil bisnis resmi, katalog, dan tautan WhatsApp dalam satu halaman. Gratis untuk memulai.</p>
+            </div>
+            <a class="btn btn-primary" href={`${dash}/daftar`}>Buat profil gratis</a>
+          </aside>
+
+          <div class="profile-mobile-bar" aria-label="Aksi cepat profil">
+            {waToken ? (
+              <button type="button" class="btn btn-primary profile-mobile-primary" data-action-contact="wa" data-c={waToken}>
+                <Icon name="message-circle" size={18} />
+                WhatsApp
+              </button>
+            ) : phoneToken ? (
+              <button type="button" class="btn btn-primary profile-mobile-primary" data-action-contact="tel" data-c={phoneToken}>
+                <Icon name="phone" size={17} />
+                Telepon
+              </button>
+            ) : emailToken ? (
+              <button type="button" class="btn btn-primary profile-mobile-primary" data-action-contact="email" data-c={emailToken}>
+                <Icon name="mail" size={17} />
+                Email
+              </button>
+            ) : safeWebsite ? (
+              <a class="btn btn-primary profile-mobile-primary" href={safeWebsite} target="_blank" rel="noopener dofollow">
+                <Icon name="globe" size={17} />
+                Website
+              </a>
+            ) : null}
+            {waToken && phoneToken && (
+              <button type="button" class="btn btn-secondary" data-action-contact="tel" data-c={phoneToken}>
+                <Icon name="phone" size={17} />
+                <span class="mobile-btn-label">Telepon</span>
+              </button>
+            )}
+            {waToken && !phoneToken && emailToken && (
+              <button type="button" class="btn btn-secondary" data-action-contact="email" data-c={emailToken}>
+                <Icon name="mail" size={17} />
+                <span class="mobile-btn-label">Email</span>
+              </button>
+            )}
+            {!waToken && phoneToken && emailToken && (
+              <button type="button" class="btn btn-secondary" data-action-contact="email" data-c={emailToken}>
+                <Icon name="mail" size={17} />
+                <span class="mobile-btn-label">Email</span>
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn btn-secondary profile-mobile-share"
+              data-share-profile
+              data-share-url={publicUrl}
+              data-share-title={business.name}
+              aria-label="Bagikan profil"
+            >
+              <Icon name="share" size={18} />
+            </button>
+          </div>
+
+          <div id="profile-toast" class="profile-toast" role="status" aria-live="polite" hidden></div>
         </div>
       )}
     </div>
   </section>
   {business && (
-    <script define:vars={{ apiBase, slug: business.slug }}>
+    <script define:vars={{ apiBase, slug: business.slug, openingHoursSchedule: business.openingHoursSchedule ?? null }}>
       const decodeContact = (token) => {
         try {
           const bin = atob(token);
@@ -351,6 +966,41 @@ const jsonLd = business ? {
         } catch {
           return '';
         }
+      };
+
+      const copyText = async (text) => {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch {}
+        try {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          const ok = document.execCommand('copy');
+          area.remove();
+          return ok;
+        } catch {
+          return false;
+        }
+      };
+
+      const toast = document.getElementById('profile-toast');
+      let toastTimer;
+      const announce = (message) => {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          toast.hidden = true;
+        }, 2400);
       };
 
       document.querySelectorAll('[data-action-contact]').forEach((btn) => {
@@ -364,40 +1014,141 @@ const jsonLd = business ? {
             window.open(url, '_blank', 'noopener,noreferrer');
           } else if (kind === 'tel') {
             window.location.href = `tel:${val}`;
+          } else if (kind === 'email') {
+            window.location.href = `mailto:${val}`;
           }
         });
       });
 
-      const revealBtn = document.querySelector('[data-reveal-email]');
-      revealBtn?.addEventListener('click', () => {
-        const token = revealBtn.getAttribute('data-reveal-email') || '';
-        const email = decodeContact(token);
-        const slot = document.querySelector('[data-email-slot]');
-        if (!email || !slot) return;
-        const a = document.createElement('a');
-        a.href = `mailto:${email}`;
-        a.textContent = email;
-        slot.replaceChildren(a);
+      document.querySelectorAll('[data-reveal-contact]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const kind = btn.getAttribute('data-reveal-contact');
+          const token = btn.getAttribute('data-token') || '';
+          const value = decodeContact(token);
+          const slot = btn.closest('[data-contact-slot]');
+          if (!value || !slot) return;
+          const a = document.createElement('a');
+          if (kind === 'email') {
+            a.href = `mailto:${value}`;
+            a.textContent = value;
+          } else if (kind === 'tel') {
+            a.href = `tel:${value.replace(/[^\d+]/g, '')}`;
+            a.textContent = value;
+          } else if (kind === 'wa') {
+            a.href = `https://wa.me/${value.replace(/[^\d]/g, '')}`;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = value;
+          } else {
+            return;
+          }
+          slot.classList.add('is-revealed');
+          slot.replaceChildren(a);
+        });
       });
 
-      const form = document.getElementById('report-form');
-      form?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const fd = new FormData(form);
-        const msg = document.getElementById('report-msg');
-        const reason = String(fd.get('reason') ?? '').trim();
-        if (reason.length < 10) {
-          msg.textContent = 'Alasan laporan minimal 10 karakter.';
-          return;
-        }
-        msg.textContent = 'Mengirim...';
-        try {
-          const res = await fetch(`${apiBase}/api/public/business/${slug}/report`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ reason, reporterEmail: String(fd.get('reporterEmail') ?? '').trim() }) });
-          const json = await res.json();
-          msg.textContent = json.ok ? 'Laporan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim laporan.');
-          if (json.ok) form.reset();
-        } catch { msg.textContent = 'Gagal mengirim laporan.'; }
+      document.querySelectorAll('[data-copy-link]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const url = btn.getAttribute('data-copy-link') || window.location.href;
+          const ok = await copyText(url);
+          announce(ok ? 'Tautan profil berhasil disalin.' : 'Gagal menyalin tautan. Salin manual dari kolom tautan.');
+          if (ok) {
+            const label = btn.querySelector('[data-copy-label]');
+            if (label) {
+              const previous = label.textContent;
+              label.textContent = 'Tersalin';
+              window.setTimeout(() => {
+                label.textContent = previous;
+              }, 2000);
+            }
+          }
+        });
       });
+
+      document.querySelectorAll('[data-share-profile]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const url = btn.getAttribute('data-share-url') || window.location.href;
+          const title = btn.getAttribute('data-share-title') || document.title;
+          if (navigator.share) {
+            try {
+              await navigator.share({ title, text: `${title} di TandaUsaha`, url });
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          }
+          const ok = await copyText(url);
+          announce(ok ? 'Tautan profil berhasil disalin.' : 'Gagal menyalin tautan.');
+        });
+      });
+
+      if (openingHoursSchedule) {
+        const dayMap = { Mon: 'mon', Tue: 'tue', Wed: 'wed', Thu: 'thu', Fri: 'fri', Sat: 'sat', Sun: 'sun' };
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Jakarta',
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(new Date());
+        const part = (type) => parts.find((item) => item.type === type)?.value || '';
+        const todayKey = dayMap[part('weekday')];
+        const nowMinutes = Number(part('hour')) * 60 + Number(part('minute'));
+        const toMinutes = (value) => {
+          const [hours, minutes] = String(value || '').split(':').map(Number);
+          return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : NaN;
+        };
+        const withinSlot = (slot) => {
+          const open = toMinutes(slot.open);
+          const close = toMinutes(slot.close);
+          if (!Number.isFinite(open) || !Number.isFinite(close)) return false;
+          return close > open
+            ? nowMinutes >= open && nowMinutes < close
+            : nowMinutes >= open || nowMinutes < close;
+        };
+        const today = openingHoursSchedule[todayKey];
+        const openNow = Boolean(today?.isOpen && Array.isArray(today.slots) && today.slots.some(withinSlot));
+        document.querySelectorAll('[data-hours-day]').forEach((row) => {
+          row.classList.toggle('is-today', row.getAttribute('data-hours-day') === todayKey);
+        });
+        const status = document.querySelector('[data-hours-status]');
+        if (status) {
+          status.hidden = false;
+          status.textContent = openNow ? 'Buka sekarang' : 'Tutup sekarang';
+          status.classList.add(openNow ? 'hours-status--open' : 'hours-status--closed');
+        }
+      }
+
+      const form = document.getElementById('report-form');
+      if (form) {
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const msg = document.getElementById('report-msg');
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const reason = String(fd.get('reason') ?? '').trim();
+          if (reason.length < 10) {
+            if (msg) msg.textContent = 'Alasan laporan minimal 10 karakter.';
+            return;
+          }
+          if (msg) msg.textContent = 'Mengirim...';
+          if (submitBtn) submitBtn.disabled = true;
+          try {
+            const res = await fetch(`${apiBase}/api/public/business/${encodeURIComponent(slug)}/report`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason, reporterEmail: String(fd.get('reporterEmail') ?? '').trim() }),
+            });
+            const json = await res.json();
+            if (msg) msg.textContent = json.ok ? 'Laporan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim laporan.');
+            if (json.ok) form.reset();
+          } catch {
+            if (msg) msg.textContent = 'Gagal mengirim laporan.';
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        });
+      }
     </script>
   )}
 </Base>

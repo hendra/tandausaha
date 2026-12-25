@@ -439,4 +439,33 @@ describe("db integration (real app + dedicated local test database; auth adapter
       ),
     ).rejects.toMatchObject({ code: "23505" });
   });
+
+  it("stores and returns Threads on the business profile publicly", async () => {
+    const owner = await register("Owner Threads", "owner-threads@example.test", "Threads WS");
+    const wsId = owner.body.data.workspace.id as string;
+
+    const currentRes = await app.request(`/api/workspaces/${wsId}/business`, {
+      headers: await authed(owner.token, wsId),
+    });
+    const current = await json(currentRes);
+    expect(currentRes.status).toBe(200);
+
+    const updateRes = await app.request(`/api/workspaces/${wsId}/business`, {
+      method: "PUT",
+      headers: { ...(await authed(owner.token, wsId)), "content-type": "application/json" },
+      body: JSON.stringify({
+        ...current.data,
+        threads: "  @usahathreads  ",
+        isPublished: true,
+      }),
+    });
+    const updated = await json(updateRes);
+    expect(updateRes.status).toBe(200);
+    expect(updated.data.threads).toBe("@usahathreads");
+
+    const publicRes = await app.request(`/api/public/business/${updated.data.slug}`);
+    const publicBody = await json(publicRes);
+    expect(publicRes.status).toBe(200);
+    expect(publicBody.data.threads).toBe("@usahathreads");
+  });
 });

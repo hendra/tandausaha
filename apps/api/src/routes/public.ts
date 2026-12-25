@@ -1,5 +1,7 @@
 import { Hono } from "hono";
+import QRCode from "qrcode";
 import { reportSchema } from "@tandausaha/shared";
+import { config } from "../config.js";
 import { sha256 } from "../lib/crypto.js";
 import { query } from "../db/pool.js";
 import { rateLimit } from "../middleware/rateLimit.js";
@@ -174,6 +176,7 @@ publicRoutes.get("/business/:slug", async (c) => {
       facebook: row.facebook,
       tiktok: row.tiktok,
       linkedin: row.linkedin ?? "",
+      threads: row.threads ?? "",
       logoUrl: row.logo_url,
       coverUrl: row.cover_url,
       verificationBadge: row.verification_badge,
@@ -188,6 +191,31 @@ publicRoutes.get("/business/:slug", async (c) => {
       })),
     },
   });
+});
+
+publicRoutes.get("/business/:slug/qr.svg", async (c) => {
+  const slug = c.req.param("slug").toLowerCase();
+  const res = await query<{ slug: string }>(
+    `SELECT bp.slug
+     FROM business_profiles bp
+     JOIN workspaces w ON w.id = bp.workspace_id
+     WHERE bp.slug=$1 AND bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
+    [slug],
+  );
+  const row = res.rows[0];
+  if (!row) {
+    return c.text("Not found", 404);
+  }
+  const publicUrl = `${config.appBaseUrl.replace(/\/$/, "")}/${row.slug}`;
+  const svg = await QRCode.toString(publicUrl, {
+    type: "svg",
+    width: 280,
+    margin: 1,
+    color: { dark: "#14132e", light: "#ffffff" },
+  });
+  c.header("Content-Type", "image/svg+xml; charset=utf-8");
+  c.header("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400");
+  return c.body(svg);
 });
 
 publicRoutes.post(

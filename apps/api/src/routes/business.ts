@@ -52,9 +52,9 @@ businessRoutes.put("/", requireWorkspaceMember(["owner", "admin"]), async (c) =>
       name=$1, slug=$2, tagline=$3, description=$4, category=$5, location=$6,
       province=$7, regency=$8, district=$9, village=$10, google_maps_url=$11,
       opening_hours=$12, opening_hours_schedule=$13,
-      whatsapp=$14, phone=$15, email=$16, website=$17, instagram=$18, facebook=$19, tiktok=$20, linkedin=$21,
-      address=$22, is_published=$23, updated_at=now()
-     WHERE workspace_id=$24 RETURNING *`,
+      whatsapp=$14, phone=$15, email=$16, website=$17, instagram=$18, facebook=$19, tiktok=$20, linkedin=$21, threads=$22,
+      address=$23, is_published=$24, updated_at=now()
+     WHERE workspace_id=$25 RETURNING *`,
     [
       data.name,
       slug,
@@ -77,6 +77,7 @@ businessRoutes.put("/", requireWorkspaceMember(["owner", "admin"]), async (c) =>
       data.facebook ?? "",
       data.tiktok ?? "",
       data.linkedin ?? "",
+      data.threads ?? "",
       data.address ?? "",
       !!data.isPublished,
       m.workspaceId,
@@ -243,6 +244,7 @@ function mapProfile(row: any) {
     facebook: row.facebook,
     tiktok: row.tiktok,
     linkedin: row.linkedin ?? "",
+    threads: row.threads ?? "",
     logoUrl: row.logo_url,
     coverUrl: row.cover_url,
     isPublished: row.is_published,

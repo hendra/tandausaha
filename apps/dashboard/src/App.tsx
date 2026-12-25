@@ -873,6 +873,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       facebook: data.facebook ?? "",
       tiktok: data.tiktok ?? "",
       linkedin: data.linkedin ?? "",
+      threads: data.threads ?? "",
       address: data.address ?? "",
       isPublished: Boolean(data.isPublished),
     };
@@ -1575,6 +1576,14 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                     onChange={(e) => set("linkedin", e.target.value)}
                     placeholder="https://linkedin.com/company/..."
                     maxLength={150}
+                  />
+                </Field>
+                <Field label="Threads">
+                  <input
+                    value={data.threads || ""}
+                    onChange={(e) => set("threads", e.target.value)}
+                    placeholder="@usaha"
+                    maxLength={100}
                   />
                 </Field>
               </div>

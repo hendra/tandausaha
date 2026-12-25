@@ -102,6 +102,7 @@ export const businessProfileSchema = z.object({
   facebook: z.string().trim().max(100).optional().default(""),
   tiktok: z.string().trim().max(100).optional().default(""),
   linkedin: z.string().trim().max(150).optional().default(""),
+  threads: z.string().trim().max(100).optional().default(""),
   address: z.string().trim().max(300).optional().default(""),
   isPublished: z.boolean().optional().default(false),
 });

@@ -1,6 +1,14 @@
 ---
 import { PUBLIC_APP_URL } from '../lib/env';
-const { title = 'TandaUsaha', description = 'Identitas digital untuk usaha Anda.', canonical, noindex = false } = Astro.props;
+const {
+  title = 'TandaUsaha',
+  description = 'Identitas digital untuk usaha Anda.',
+  canonical,
+  noindex = false,
+  image,
+  imageAlt,
+  ogType = 'website',
+} = Astro.props;
 const site = PUBLIC_APP_URL;
 const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
 ---
@@ -11,10 +19,19 @@ const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
 <meta name="description" content={description} />
 <link rel="canonical" href={canon} />
 {noindex && <meta name="robots" content="noindex,nofollow" />}
+<meta property="og:locale" content="id_ID" />
+<meta property="og:site_name" content="TandaUsaha" />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:type" content="website" />
+<meta property="og:type" content={ogType} />
 <meta property="og:url" content={canon} />
+{image && <meta property="og:image" content={image} />}
+{image && imageAlt && <meta property="og:image:alt" content={imageAlt} />}
+<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{image && <meta name="twitter:image" content={image} />}
+{image && imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
 <slot />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
