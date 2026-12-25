@@ -113,10 +113,12 @@ function StatusBadge({ status }: { status: string }) {
     mock_active: "badge-green",
     not_configured: "badge-gray",
     active: "badge-green",
+    published: "badge-green",
   };
   const labels: Record<string, string> = {
     draft: "Draft",
     issued: "Terbit",
+    published: "Terbit",
     partially_paid: "Sebagian",
     paid: "Lunas",
     overdue: "Jatuh tempo",
@@ -469,25 +471,29 @@ function OverviewPage({ ws }: { ws: Workspace }) {
         <div className="card stat">
           <div className="stat-label">Status profil</div>
           <div className="stat-value" style={{ fontSize: 22 }}>
-            {biz.data?.isPublished ? "Terbit" : "Draft"}
+            <StatusBadge status={biz.data?.isPublished ? "published" : "draft"} />
           </div>
-          <div className="stat-note">Slug: {biz.data?.slug ?? "-"}</div>
+          <div className="stat-note mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {biz.data?.slug ?? "-"}
+          </div>
         </div>
         <div className="card stat">
           <div className="stat-label">Pelanggan</div>
-          <div className="stat-value">{customers.data?.length ?? 0}</div>
+          <div className="stat-value" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {customers.data?.length ?? 0}
+          </div>
           <div className="stat-note">Total pelanggan tersimpan</div>
         </div>
         <div className="card stat">
           <div className="stat-label">Invoice lunas</div>
-          <div className="stat-value" style={{ fontSize: 22 }}>
+          <div className="stat-value" style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>
             {formatIDR(totalPaid)}
           </div>
           <div className="stat-note">Akumulasi nominal lunas</div>
         </div>
         <div className="card stat">
           <div className="stat-label">Sisa tagihan</div>
-          <div className="stat-value" style={{ fontSize: 22 }}>
+          <div className="stat-value" style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>
             {formatIDR(outstanding)}
           </div>
           <div className="stat-note">Belum dibayar/parsial</div>
@@ -497,18 +503,34 @@ function OverviewPage({ ws }: { ws: Workspace }) {
         <div className="card card-pad">
           <h3 className="card-title">Langkah cepat</h3>
           <p className="card-sub">Mulai dari fondasi yang paling penting.</p>
-          <div className="stack" style={{ gap: 10 }}>
-            <Link className="btn btn-secondary" to="/profil-bisnis">
-              Lengkapi profil bisnis
+          <div className="quick-actions">
+            <Link className="quick-action" to="/profil-bisnis">
+              <span className="quick-action-left">
+                <DashIcon name="store" size={16} />
+                <span>Lengkapi profil bisnis</span>
+              </span>
+              <span className="quick-action-arrow" aria-hidden="true">→</span>
             </Link>
-            <Link className="btn btn-secondary" to="/katalog">
-              Tambah produk/layanan
+            <Link className="quick-action" to="/katalog">
+              <span className="quick-action-left">
+                <DashIcon name="catalog" size={16} />
+                <span>Tambah produk/layanan</span>
+              </span>
+              <span className="quick-action-arrow" aria-hidden="true">→</span>
             </Link>
-            <Link className="btn btn-secondary" to="/invoice">
-              Buat invoice pertama
+            <Link className="quick-action" to="/invoice">
+              <span className="quick-action-left">
+                <DashIcon name="invoice" size={16} />
+                <span>Buat invoice pertama</span>
+              </span>
+              <span className="quick-action-arrow" aria-hidden="true">→</span>
             </Link>
-            <Link className="btn btn-secondary" to="/verifikasi">
-              Ajukan verifikasi bisnis
+            <Link className="quick-action" to="/verifikasi">
+              <span className="quick-action-left">
+                <DashIcon name="verify" size={16} />
+                <span>Ajukan verifikasi bisnis</span>
+              </span>
+              <span className="quick-action-arrow" aria-hidden="true">→</span>
             </Link>
           </div>
         </div>
@@ -2988,27 +3010,34 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
             <button className="btn btn-primary btn-sm">Buat percakapan</button>
           </form>
           <div className="divider" />
-          <h4 style={{ margin: "0 0 8px" }}>Daftar percakapan</h4>
-          <ul className="list">
-            {(convs.data ?? []).map((c: any) => (
-              <li key={c.id}>
+          <h4 style={{ margin: "0 0 10px" }}>Daftar percakapan</h4>
+          {(convs.data ?? []).length === 0 ? (
+            <div className="empty" style={{ padding: "20px 16px" }}>
+              <h3>Belum ada percakapan</h3>
+              <p>Buat percakapan baru di atas untuk mulai mengirim pesan.</p>
+            </div>
+          ) : (
+            <div className="stack" style={{ gap: 8 }}>
+              {(convs.data ?? []).map((c: any) => (
                 <button
-                  className="nav-item"
-                  style={{ color: "var(--ink)", paddingLeft: 0 }}
+                  key={c.id}
+                  type="button"
+                  className={`conv-item ${selected?.id === c.id ? "conv-item--active" : ""}`}
                   onClick={() => void loadMessages(c)}
                 >
-                  <strong>{c.customerName || c.customerPhone}</strong>
-                  <div className="small muted">{c.customerPhone}</div>
+                  <div style={{ fontWeight: 700 }}>{c.customerName || c.customerPhone}</div>
+                  <div className="small muted mono">{c.customerPhone}</div>
                 </button>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </div>
+          )}
         </div>
         <div className="card card-pad">
           <h3 className="card-title">Inbox</h3>
           {!selected ? (
             <div className="empty">
               <h3>Pilih percakapan</h3>
+              <p>Klik salah satu percakapan di sebelah kiri untuk melihat riwayat pesan.</p>
             </div>
           ) : (
             <>
@@ -3166,31 +3195,48 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
           <div
             className="card card-pad"
             key={p.id}
-            style={{ borderColor: p.id === ws.planId ? "var(--brand)" : undefined }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              borderColor: p.id === ws.planId ? "var(--brand)" : undefined,
+              boxShadow: p.id === ws.planId ? "0 0 0 1px var(--brand)" : undefined,
+            }}
           >
-            <h3 className="card-title">{p.name}</h3>
-            <div style={{ fontSize: 28, fontWeight: 800, margin: "8px 0" }}>
-              {p.priceIdrMonthly === 0
-                ? "Rp0"
-                : `Rp${Number(p.priceIdrMonthly).toLocaleString("id-ID")}`}
-              <span className="small muted" style={{ fontWeight: 500 }}>
-                /bulan
-              </span>
+            <div>
+              <div className="spread" style={{ gap: 8 }}>
+                <h3 className="card-title" style={{ margin: 0 }}>{p.name}</h3>
+                {p.id === ws.planId && <span className="badge badge-green">Paket aktif</span>}
+              </div>
+              <div style={{ fontSize: 28, fontWeight: 800, margin: "10px 0 6px", fontVariantNumeric: "tabular-nums" }}>
+                {p.priceIdrMonthly === 0
+                  ? "Rp0"
+                  : `Rp${Number(p.priceIdrMonthly).toLocaleString("id-ID")}`}
+                <span className="small muted" style={{ fontWeight: 500 }}>
+                  /bulan
+                </span>
+              </div>
+              <p className="small muted">{p.description}</p>
+              <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7 }}>
+                <li>{p.limits.maxMembers} anggota</li>
+                <li>{p.limits.maxCatalogItems} item katalog</li>
+                <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
+                <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
+                <li>PDF invoice: {p.limits.invoicePdf ? "Ya" : "Tidak"}</li>
+              </ul>
             </div>
-            <p className="small muted">{p.description}</p>
-            <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)" }}>
-              <li>{p.limits.maxMembers} anggota</li>
-              <li>{p.limits.maxCatalogItems} item katalog</li>
-              <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
-              <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
-              <li>PDF invoice: {p.limits.invoicePdf ? "Ya" : "Tidak"}</li>
-            </ul>
-            {ws.role === "owner" && p.id !== ws.planId && p.id !== "free" && (
-              <button className="btn btn-primary" onClick={() => void changePlan(p.id)}>
-                Pilih (mock)
-              </button>
-            )}
-            {p.id === ws.planId && <span className="badge badge-green">Paket aktif</span>}
+            <div style={{ marginTop: 16 }}>
+              {ws.role === "owner" && p.id !== ws.planId && p.id !== "free" && (
+                <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => void changePlan(p.id)}>
+                  Pilih (mock)
+                </button>
+              )}
+              {p.id === ws.planId && (
+                <button className="btn btn-secondary" style={{ width: "100%" }} disabled>
+                  Paket aktif
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>
