@@ -1,15 +1,15 @@
 ---
 import { PUBLIC_APP_URL } from '../lib/env';
+const site = PUBLIC_APP_URL;
 const {
   title = 'TandaUsaha',
   description = 'Identitas digital untuk usaha Anda.',
   canonical,
   noindex = false,
-  image,
-  imageAlt,
+  image = `${site}/og-image.webp`,
+  imageAlt = 'TandaUsaha — Identitas digital untuk UMKM & bisnis lokal Indonesia',
   ogType = 'website',
 } = Astro.props;
-const site = PUBLIC_APP_URL;
 const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
 ---
 <meta charset="UTF-8" />
