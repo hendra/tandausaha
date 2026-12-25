@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import type { IconName } from '../lib/icons';
-import { buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
+import { buildGoogleMapsLink, formatIDR, OPERATING_DAYS, toWhatsAppDigits } from '@tandausaha/shared';
 import { PUBLIC_API_URL, PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 import { fetchApi } from '../lib/api';
 const { slug } = Astro.params;
@@ -21,7 +21,7 @@ if (notFound || !business) {
 } else {
   Astro.response.headers.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
 }
-const wa = business?.whatsapp?.replace(/[^0-9]/g, '');
+const wa = business?.whatsapp ? toWhatsAppDigits(String(business.whatsapp)) : '';
 const encodeContact = (val: string) => {
   const rev = val.split('').reverse().join('');
   const bytes = new TextEncoder().encode(rev);
@@ -184,8 +184,12 @@ const shareFbUrl = business ? `https://www.facebook.com/sharer/sharer.php?u=${en
 const shareXUrl = business
   ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(publicUrl)}`
   : '';
+const galleryUrls: string[] = Array.isArray(business?.galleryUrls)
+  ? business.galleryUrls.filter((u: unknown) => typeof u === 'string' && u.length > 0).slice(0, 3)
+  : [];
 const tocItems: { href: string; label: string; icon: IconName }[] = [
   { href: '#tentang', label: 'Tentang', icon: 'file-text' },
+  ...(galleryUrls.length > 0 ? [{ href: '#galeri', label: 'Galeri', icon: 'package' as IconName }] : []),
   { href: '#katalog', label: 'Katalog', icon: 'package' },
 ];
 if (hasLocation) tocItems.push({ href: '#lokasi', label: 'Lokasi', icon: 'map-pin' });
@@ -419,7 +423,7 @@ const jsonLd = business
                   </button>
                 )}
                 {safeWebsite && (
-                  <a class="btn btn-secondary" href={safeWebsite} target="_blank" rel="noopener dofollow">
+                  <a class="btn btn-secondary" href={safeWebsite} target="_blank" rel="noopener noreferrer">
                     <Icon name="globe" size={17} />
                     Website
                   </a>
@@ -474,6 +478,40 @@ const jsonLd = business
                 </dl>
               </section>
 
+              {galleryUrls.length > 0 && (
+                <section class="card profile-section" id="galeri" aria-labelledby="galeri-title">
+                  <div class="profile-section-head">
+                    <div class="profile-section-title">
+                      <span class="profile-section-icon" aria-hidden="true">
+                        <Icon name="package" size={18} />
+                      </span>
+                      <h2 class="section-title" id="galeri-title">Galeri</h2>
+                    </div>
+                    <span class="badge">{galleryUrls.length} foto</span>
+                  </div>
+                  <div class="gallery-grid">
+                    {galleryUrls.map((url, idx) => (
+                      <div class="gallery-item">
+                        <button
+                          type="button"
+                          class="lightbox-trigger"
+                          data-lightbox-src={url}
+                          data-lightbox-alt={`Galeri ${business.name} ${idx + 1}`}
+                          aria-label={`Perbesar foto galeri ${idx + 1}`}
+                        >
+                          <img
+                            src={url}
+                            alt={`Galeri ${business.name} ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               <section class="card profile-section" id="katalog" aria-labelledby="katalog-title">
                 <div class="profile-section-head">
                   <div class="profile-section-title">
@@ -495,7 +533,15 @@ const jsonLd = business
                       <article class="catalog-item">
                         <div class="catalog-media">
                           {item.imageUrl ? (
-                            <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
+                            <button
+                              type="button"
+                              class="lightbox-trigger"
+                              data-lightbox-src={item.imageUrl}
+                              data-lightbox-alt={item.name}
+                              aria-label={`Perbesar gambar ${item.name}`}
+                            >
+                              <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
+                            </button>
                           ) : (
                             <div class="catalog-placeholder" aria-hidden="true">
                               <span class="catalog-placeholder-mark">
@@ -722,7 +768,7 @@ const jsonLd = business
                         <div class="contact-body">
                           <span class="contact-label">Website</span>
                           <div class="contact-value">
-                            <a class="contact-website" href={safeWebsite} target="_blank" rel="noopener dofollow" title={safeWebsite}>
+                            <a class="contact-website" href={safeWebsite} target="_blank" rel="noopener noreferrer" title={safeWebsite}>
                               <span>{formatSocialDisplay(safeWebsite)}</span>
                               <Icon name="external-link" size={14} />
                             </a>
@@ -955,7 +1001,7 @@ const jsonLd = business
                 Email
               </button>
             ) : safeWebsite ? (
-              <a class="btn btn-primary profile-mobile-primary" href={safeWebsite} target="_blank" rel="noopener dofollow">
+              <a class="btn btn-primary profile-mobile-primary" href={safeWebsite} target="_blank" rel="noopener noreferrer">
                 <Icon name="globe" size={17} />
                 Website
               </a>
@@ -996,6 +1042,16 @@ const jsonLd = business
     </div>
   </section>
   {business && (
+    <dialog class="lightbox-dialog" id="image-lightbox" aria-label="Pratinjau gambar">
+      <div class="lightbox-card">
+        <button type="button" class="lightbox-close" id="image-lightbox-close" aria-label="Tutup pratinjau">
+          ×
+        </button>
+        <img id="image-lightbox-img" alt="" />
+        <div class="lightbox-caption" id="image-lightbox-caption"></div>
+      </div>
+    </dialog>
+
     <script define:vars={{ apiBase, slug: business.slug, openingHoursSchedule: business.openingHoursSchedule ?? null }}>
       const decodeContact = (token) => {
         try {
@@ -1049,7 +1105,9 @@ const jsonLd = business
           const val = decodeContact(token);
           if (!val) return;
           if (kind === 'wa') {
-            const url = `https://wa.me/${val}?text=${encodeURIComponent('Halo, saya melihat profil Anda di TandaUsaha.')}`;
+            const digits = val.replace(/[^\d]/g, '');
+            const waNum = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+            const url = `https://wa.me/${waNum}?text=${encodeURIComponent('Halo, saya melihat profil Anda di TandaUsaha.')}`;
             window.open(url, '_blank', 'noopener,noreferrer');
           } else if (kind === 'tel') {
             window.location.href = `tel:${val}`;
@@ -1074,7 +1132,9 @@ const jsonLd = business
             a.href = `tel:${value.replace(/[^\d+]/g, '')}`;
             a.textContent = value;
           } else if (kind === 'wa') {
-            a.href = `https://wa.me/${value.replace(/[^\d]/g, '')}`;
+            const digits = value.replace(/[^\d]/g, '');
+            const waNum = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+            a.href = `https://wa.me/${waNum}`;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
             a.textContent = value;
@@ -1103,6 +1163,31 @@ const jsonLd = business
           }
         });
       });
+
+      const lightbox = document.getElementById('image-lightbox');
+      const lightboxImg = document.getElementById('image-lightbox-img');
+      const lightboxCaption = document.getElementById('image-lightbox-caption');
+      const lightboxClose = document.getElementById('image-lightbox-close');
+      if (lightbox && lightboxImg && lightbox instanceof HTMLDialogElement) {
+        document.querySelectorAll('[data-lightbox-src]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const src = btn.getAttribute('data-lightbox-src') || '';
+            const alt = btn.getAttribute('data-lightbox-alt') || '';
+            if (!src) return;
+            lightboxImg.setAttribute('src', src);
+            lightboxImg.setAttribute('alt', alt);
+            if (lightboxCaption) lightboxCaption.textContent = alt;
+            lightbox.showModal();
+          });
+        });
+        lightboxClose?.addEventListener('click', () => lightbox.close());
+        lightbox.addEventListener('click', (e) => {
+          if (e.target === lightbox) lightbox.close();
+        });
+        lightbox.addEventListener('close', () => {
+          lightboxImg.removeAttribute('src');
+        });
+      }
 
       document.querySelectorAll('[data-share-profile]').forEach((btn) => {
         btn.addEventListener('click', async () => {

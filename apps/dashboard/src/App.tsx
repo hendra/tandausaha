@@ -24,9 +24,11 @@ import {
   formatIDR,
   formatOpeningHoursSchedule,
   invoiceSchema,
+  normalizeLocalPhone,
   OPERATING_DAYS,
   OPERATING_TIME_OPTIONS,
   passwordSchema,
+  toWhatsAppDigits,
   updateMyProfileSchema,
   updateWorkspaceSchema,
   verificationRequestSchema,
@@ -927,6 +929,33 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       toast.error(getError(e));
     }
   };
+  const uploadGallery = async (file: File) => {
+    try {
+      const optimized = await optimizeImageFile(file, "gallery");
+      const fd = new FormData();
+      fd.append("file", optimized);
+      const saved = await api(`/api/workspaces/${ws.workspaceId}/business/gallery`, {
+        method: "POST",
+        body: fd,
+      });
+      setData(saved);
+      toast.success("Foto galeri ditambahkan.");
+    } catch (e) {
+      toast.error(getError(e));
+    }
+  };
+  const removeGallery = async (key: string) => {
+    try {
+      const saved = await api(
+        `/api/workspaces/${ws.workspaceId}/business/gallery?key=${encodeURIComponent(key)}`,
+        { method: "DELETE" },
+      );
+      setData(saved);
+      toast.success("Foto galeri dihapus.");
+    } catch (e) {
+      toast.error(getError(e));
+    }
+  };
   const togglePublish = async () => {
     if (!data) return;
     try {
@@ -982,7 +1011,8 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   if (!data) return null;
   const publicUrl = `${PUBLIC_APP_URL}/${data.slug}`;
   const descLen = (data.description || "").trim().length;
-  const waDigits = (data.whatsapp || "").replace(/\D/g, "");
+  const waDigits = normalizeLocalPhone(data.whatsapp || "");
+  const waLinkDigits = toWhatsAppDigits(data.whatsapp || "");
   const displayLocation =
     [data.regency, data.province].filter((v: string) => v && v.trim()).join(", ") ||
     data.location ||
@@ -1152,6 +1182,57 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   </button>
                 </div>
               </div>
+            </div>
+
+            {/* Galeri (maks 3 foto) */}
+            <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 10 }}>
+                <div>
+                  <div className="biz-media-title">Galeri usaha</div>
+                  <div className="small muted">
+                    Maks 3 foto · 1MB · min 300×225 px. Ditampilkan di atas katalog pada halaman publik.
+                  </div>
+                </div>
+                {(data.galleryImages?.length ?? 0) < 3 && (
+                  <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", flexShrink: 0 }}>
+                    Tambah foto ({data.galleryImages?.length ?? 0}/3)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) void uploadGallery(f);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+              {(data.galleryImages?.length ?? 0) > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 12 }}>
+                  {(data.galleryImages as Array<{ key: string; url: string | null }>).map((img, idx) => (
+                    <div key={img.key} className="stack" style={{ gap: 6 }}>
+                      {img.url ? (
+                        <img
+                          src={img.url}
+                          alt={`Galeri ${data.name || "usaha"} ${idx + 1}`}
+                          style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)" }}
+                        />
+                      ) : (
+                        <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 10, background: "var(--surface-2)" }} />
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => void removeGallery(img.key)}
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1519,16 +1600,20 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                 Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.
               </p>
               <div className="form-grid">
-                <Field label="WhatsApp" hint="Format internasional, diawali 62.">
+                <Field label="WhatsApp" hint="Format lokal, diawali 08 (contoh: 08123456789).">
                   <input
                     type="tel"
                     className="mono"
                     value={data.whatsapp || ""}
                     onChange={(e) => set("whatsapp", e.target.value)}
-                    placeholder="628xxxxxxxxxx"
+                    onBlur={(e) => {
+                      const norm = normalizeLocalPhone(e.target.value);
+                      if (norm && norm !== e.target.value) set("whatsapp", norm);
+                    }}
+                    placeholder="08123456789"
                     maxLength={30}
-                    pattern="[0-9+\-\s]{8,30}"
-                    title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
+                    pattern="0[0-9\s\-]{7,20}"
+                    title="Masukkan nomor WhatsApp format lokal diawali 0 (contoh: 08123456789)"
                   />
                 </Field>
                 <Field label="Telepon">
@@ -1537,8 +1622,14 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                     className="mono"
                     value={data.phone || ""}
                     onChange={(e) => set("phone", e.target.value)}
-                    placeholder="0221234567"
+                    onBlur={(e) => {
+                      const norm = normalizeLocalPhone(e.target.value);
+                      if (norm && norm !== e.target.value) set("phone", norm);
+                    }}
+                    placeholder="08123456789 / 0221234567"
                     maxLength={30}
+                    pattern="0[0-9\s\-]{7,20}"
+                    title="Masukkan nomor telepon format lokal diawali 0 (contoh: 08123456789)"
                   />
                 </Field>
                 <Field label="Email bisnis">
@@ -1656,11 +1747,11 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   </p>
                 )}
                 <div className="biz-preview-actions">
-                  {waDigits && (
+                  {waLinkDigits && (
                     <a
                       className="btn btn-primary btn-sm"
                       style={{ flex: 1 }}
-                      href={`https://wa.me/${waDigits}`}
+                      href={`https://wa.me/${waLinkDigits}`}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -2049,8 +2140,14 @@ function CustomersPage({ ws }: { ws: Workspace }) {
                 type="tel"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="08xxxxxxxxxx"
+                onBlur={(e) => {
+                  const norm = normalizeLocalPhone(e.target.value);
+                  if (norm && norm !== e.target.value) setForm({ ...form, phone: norm });
+                }}
+                placeholder="08123456789"
                 maxLength={30}
+                pattern="0[0-9\s\-]{7,20}"
+                title="Masukkan nomor telepon format lokal diawali 0 (contoh: 08123456789)"
               />
             </Field>
             <Field label="Alamat">
@@ -2821,7 +2918,11 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 type="tel"
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
-                placeholder="08xxxxxxxxxx"
+                onBlur={(e) => {
+                  const norm = normalizeLocalPhone(e.target.value);
+                  if (norm && norm !== e.target.value) setForm({ ...form, contactPhone: norm });
+                }}
+                placeholder="08123456789"
                 minLength={6}
                 maxLength={30}
                 required
@@ -3058,11 +3159,15 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
                 type="tel"
                 value={newConv.customerPhone}
                 onChange={(e) => setNewConv({ ...newConv, customerPhone: e.target.value })}
-                placeholder="628..."
+                onBlur={(e) => {
+                  const norm = normalizeLocalPhone(e.target.value);
+                  if (norm && norm !== e.target.value) setNewConv({ ...newConv, customerPhone: norm });
+                }}
+                placeholder="08123456789"
                 minLength={8}
                 maxLength={30}
-                pattern="[0-9+\-\s]{8,30}"
-                title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
+                pattern="0[0-9\s\-]{7,20}"
+                title="Masukkan nomor WhatsApp format lokal diawali 0 (contoh: 08123456789)"
                 required
               />
             </Field>

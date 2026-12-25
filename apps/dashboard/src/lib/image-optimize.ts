@@ -1,7 +1,7 @@
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const MAX_BYTES = 1 * 1024 * 1024;
 
-export type ImageUploadKind = "logo" | "cover" | "catalog";
+export type ImageUploadKind = "logo" | "cover" | "catalog" | "gallery";
 
 export type ImagePreset = {
   label: string;
@@ -34,6 +34,15 @@ export const IMAGE_PRESETS: Record<ImageUploadKind, ImagePreset> = {
   },
   catalog: {
     label: "Gambar katalog",
+    maxBytes: MAX_BYTES,
+    maxDimension: 1200,
+    minWidth: 300,
+    minHeight: 225,
+    minAspectRatio: 0.5,
+    maxAspectRatio: 2.5,
+  },
+  gallery: {
+    label: "Foto galeri",
     maxBytes: MAX_BYTES,
     maxDimension: 1200,
     minWidth: 300,

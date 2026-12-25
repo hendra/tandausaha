@@ -1,5 +1,18 @@
 import { z } from "zod";
 import { WORKSPACE_ROLES, PLAN_IDS } from "./constants.js";
+import { INDONESIAN_PHONE_REGEX, normalizeLocalPhone } from "./phone.js";
+
+export const localPhoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .transform((v) => (v ? normalizeLocalPhone(v) : ""))
+  .refine(
+    (v) => v === "" || INDONESIAN_PHONE_REGEX.test(v),
+    "Nomor telepon harus format lokal Indonesia (contoh: 08123456789).",
+  )
+  .optional()
+  .default("");
 
 export const emailSchema = z.string().trim().toLowerCase().email("Email tidak valid.");
 export const passwordSchema = z
@@ -91,8 +104,8 @@ export const businessProfileSchema = z.object({
     .default(""),
   openingHours: z.string().trim().max(600).optional().default(""),
   openingHoursSchedule: openingHoursScheduleSchema,
-  whatsapp: z.string().trim().max(30).optional().default(""),
-  phone: z.string().trim().max(30).optional().default(""),
+  whatsapp: localPhoneSchema,
+  phone: localPhoneSchema,
   email: z.string().trim().email().optional().or(z.literal("")).default(""),
   website: z
     .string()
@@ -121,7 +134,7 @@ export const catalogItemSchema = z.object({
 export const customerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().optional().or(z.literal("")).default(""),
-  phone: z.string().trim().max(30).optional().default(""),
+  phone: localPhoneSchema,
   address: z.string().trim().max(400).optional().default(""),
   notes: z.string().trim().max(1000).optional().default(""),
 });

@@ -9,7 +9,7 @@ import { rateLimit } from "../middleware/rateLimit.js";
 
 export const publicRoutes = new Hono();
 
-const PUBLIC_MEDIA_KEY_RE = /^workspaces\/[a-zA-Z0-9_-]+\/(logo|cover|catalog)\/[a-zA-Z0-9._-]+$/;
+const PUBLIC_MEDIA_KEY_RE = /^workspaces\/[a-zA-Z0-9_-]+\/(logo|cover|catalog|gallery)\/[a-zA-Z0-9._-]+$/;
 
 publicRoutes.get("/media/*", async (c) => {
   const raw = c.req.path.replace(/^\/api\/public\/media\//, "");
@@ -209,6 +209,9 @@ publicRoutes.get("/business/:slug", async (c) => {
       threads: row.threads ?? "",
       logoUrl: row.logo_url,
       coverUrl: row.cover_url,
+      galleryUrls: Array.isArray(row.gallery_images)
+        ? row.gallery_images.map((g: any) => g?.url).filter(Boolean).slice(0, 3)
+        : [],
       verificationBadge: row.verification_badge,
       verificationStatus: row.verification_status,
       verificationReviewedAt: row.verification_reviewed_at,

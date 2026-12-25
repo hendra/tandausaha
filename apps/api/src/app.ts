@@ -21,7 +21,8 @@ export const app = new Hono();
 const defaultSecureHeaders = secureHeaders();
 const publicMediaSecureHeaders = secureHeaders({ crossOriginResourcePolicy: "cross-origin" });
 app.use("*", (c, next) =>
-  c.req.path.startsWith("/api/public/media/")
+  c.req.path.startsWith("/api/public/media/") ||
+  /^\/api\/public\/business\/[^/]+\/qr\.svg$/.test(c.req.path)
     ? publicMediaSecureHeaders(c, next)
     : defaultSecureHeaders(c, next),
 );

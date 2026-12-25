@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
 import { query } from "../db/pool.js";
 import { audit } from "../lib/audit.js";
-import { saveUpload, isAllowedImage } from "../lib/storage.js";
+import { deleteObject, saveUpload, isAllowedImage } from "../lib/storage.js";
 import { config } from "../config.js";
 
 export const businessRoutes = new Hono();
@@ -163,6 +163,80 @@ businessRoutes.post("/cover", requireWorkspaceMember(["owner", "admin"]), async 
   return c.json({ ok: true, data: mapProfile(res.rows[0]) });
 });
 
+businessRoutes.post("/gallery", requireWorkspaceMember(["owner", "admin"]), async (c) => {
+  const m = c.get("membership")!;
+  const currentRes = await query<{ gallery_images: Array<{ key: string; url: string | null }> }>(
+    `SELECT gallery_images FROM business_profiles WHERE workspace_id=$1`,
+    [m.workspaceId],
+  );
+  const current = Array.isArray(currentRes.rows[0]?.gallery_images)
+    ? currentRes.rows[0].gallery_images
+    : [];
+  if (current.length >= 3) {
+    return c.json({ ok: false, error: { message: "Galeri maksimal 3 foto." } }, 400);
+  }
+  const body = await c.req.parseBody();
+  const file = body["file"];
+  if (!(file instanceof File)) {
+    return c.json({ ok: false, error: { message: "File foto galeri diperlukan." } }, 400);
+  }
+  if (!isAllowedImage(file)) {
+    return c.json(
+      { ok: false, error: { message: "Foto galeri harus gambar (jpg/png/webp/gif), maks 1MB." } },
+      400,
+    );
+  }
+  const stored = await saveUpload(file, `workspaces/${m.workspaceId}/gallery`, { isPublic: true });
+  const next = [...current, { key: stored.key, url: stored.url }];
+  const res = await query(
+    `UPDATE business_profiles SET gallery_images=$1::jsonb, updated_at=now() WHERE workspace_id=$2 RETURNING *`,
+    [JSON.stringify(next), m.workspaceId],
+  );
+  await audit({
+    actorUserId: c.get("user")!.id,
+    workspaceId: m.workspaceId,
+    action: "business.gallery.upload",
+    entityType: "business_profile",
+    entityId: res.rows[0]?.id,
+    metadata: { key: stored.key },
+  });
+  return c.json({ ok: true, data: mapProfile(res.rows[0]) });
+});
+
+businessRoutes.delete("/gallery", requireWorkspaceMember(["owner", "admin"]), async (c) => {
+  const m = c.get("membership")!;
+  const key = (c.req.query("key") ?? "").trim();
+  if (!key) {
+    return c.json({ ok: false, error: { message: "Parameter key foto diperlukan." } }, 400);
+  }
+  const currentRes = await query<{ gallery_images: Array<{ key: string; url: string | null }> }>(
+    `SELECT gallery_images FROM business_profiles WHERE workspace_id=$1`,
+    [m.workspaceId],
+  );
+  const current = Array.isArray(currentRes.rows[0]?.gallery_images)
+    ? currentRes.rows[0].gallery_images
+    : [];
+  const exists = current.some((g) => g?.key === key);
+  if (!exists) {
+    return c.json({ ok: false, error: { message: "Foto galeri tidak ditemukan." } }, 404);
+  }
+  const next = current.filter((g) => g?.key !== key);
+  const res = await query(
+    `UPDATE business_profiles SET gallery_images=$1::jsonb, updated_at=now() WHERE workspace_id=$2 RETURNING *`,
+    [JSON.stringify(next), m.workspaceId],
+  );
+  await deleteObject(key).catch(() => undefined);
+  await audit({
+    actorUserId: c.get("user")!.id,
+    workspaceId: m.workspaceId,
+    action: "business.gallery.delete",
+    entityType: "business_profile",
+    entityId: res.rows[0]?.id,
+    metadata: { key },
+  });
+  return c.json({ ok: true, data: mapProfile(res.rows[0]) });
+});
+
 businessRoutes.get("/qr", requireWorkspaceMember(), async (c) => {
   const m = c.get("membership")!;
   const res = await query(`SELECT slug FROM business_profiles WHERE workspace_id=$1`, [
@@ -247,6 +321,12 @@ function mapProfile(row: any) {
     threads: row.threads ?? "",
     logoUrl: row.logo_url,
     coverUrl: row.cover_url,
+    galleryImages: Array.isArray(row.gallery_images)
+      ? row.gallery_images
+          .filter((g: any) => g && typeof g.key === "string")
+          .map((g: any) => ({ key: g.key, url: g.url ?? null }))
+          .slice(0, 3)
+      : [],
     isPublished: row.is_published,
     verificationBadge: row.verification_badge,
     updatedAt: row.updated_at,
