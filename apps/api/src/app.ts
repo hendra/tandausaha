@@ -50,10 +50,19 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-// Only authenticate routes that use session/user context.
-app.use("/api/auth/*", authMiddleware);
-app.use("/api/workspaces/*", authMiddleware);
-app.use("/api/admin/*", authMiddleware);
+// Only authenticate routes that use session/user context, and prevent caching of authenticated responses.
+app.use("/api/auth/*", authMiddleware, async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-store");
+});
+app.use("/api/workspaces/*", authMiddleware, async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-store");
+});
+app.use("/api/admin/*", authMiddleware, async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-store");
+});
 
 app.get("/health", (c) => {
   c.header("Cache-Control", "no-store");

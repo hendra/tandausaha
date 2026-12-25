@@ -177,7 +177,7 @@ export function App() {
       const nextWorkspaceId = pickWorkspaceId(
         data.workspaces,
         preferredWorkspaceId,
-        workspaceId,
+        localStorage.getItem("tu_ws") ?? workspaceId,
       );
       if (nextWorkspaceId) {
         setWorkspaceId(nextWorkspaceId);
@@ -3673,7 +3673,11 @@ function MyProfilePage({
     setWsDeleteBusy(true);
     try {
       await api(`/api/workspaces/${ws.workspaceId}`, { method: "DELETE" });
+      if (localStorage.getItem("tu_ws") === ws.workspaceId) {
+        localStorage.removeItem("tu_ws");
+      }
       await reloadMe();
+      toast.success("Workspace berhasil dihapus.");
     } catch (e) {
       toast.error(getError(e));
     } finally {

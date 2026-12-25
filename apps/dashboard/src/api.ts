@@ -35,7 +35,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!(init.body instanceof FormData) && !headers.has("Content-Type") && init.method && init.method !== "GET") {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  const res = await fetch(`${BASE}${path}`, { cache: "no-store", ...init, headers });
   const json = (await res
     .json()
     .catch(() => ({ ok: false, error: { message: "Respons tidak valid." } }))) as ApiResult<T>;
