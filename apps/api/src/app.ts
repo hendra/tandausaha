@@ -1,0 +1,86 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { secureHeaders } from "hono/secure-headers";
+import { config } from "./config.js";
+import { authMiddleware } from "./middleware/auth.js";
+import { authRoutes } from "./routes/auth.js";
+import { workspaceRoutes } from "./routes/workspaces.js";
+import { businessRoutes } from "./routes/business.js";
+import { catalogRoutes } from "./routes/catalog.js";
+import { publicRoutes } from "./routes/public.js";
+import { customerRoutes } from "./routes/customers.js";
+import { invoiceRoutes } from "./routes/invoices.js";
+import { verificationRoutes } from "./routes/verification.js";
+import { whatsappRoutes, whatsappWebhookRoutes } from "./routes/whatsapp.js";
+import { billingRoutes } from "./routes/billing.js";
+import { adminRoutes } from "./routes/admin.js";
+import { query } from "./db/pool.js";
+
+export const app = new Hono();
+
+app.use("*", secureHeaders());
+app.use(
+  "*",
+  cors({
+    origin: config.corsOrigins,
+    credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "X-Workspace-Id", "X-Request-Id"],
+  }),
+);
+
+// CSRF mitigation: for unsafe browser requests, require allowed Origin.
+app.use("*", async (c, next) => {
+  const method = c.req.method.toUpperCase();
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return next();
+  // Webhooks are server-to-server and verified by signature.
+  if (c.req.path.startsWith("/api/webhooks/")) return next();
+  const origin = c.req.header("origin");
+  if (!origin) {
+    // Non-browser clients may omit Origin; allow when using Bearer auth or no browser creds.
+    const hasBearer = (c.req.header("authorization") ?? "").toLowerCase().startsWith("bearer ");
+    if (!hasBearer) {
+      // allow non-browser JSON clients without auth; protected routes still require auth
+      return next();
+    }
+    return next();
+  }
+  if (!config.corsOrigins.includes(origin)) {
+    return c.json({ ok: false, error: { message: "Origin tidak diizinkan." } }, 403);
+  }
+  return next();
+});
+
+app.use("*", authMiddleware);
+
+app.get("/health", (c) => c.json({ ok: true, data: { status: "ok", service: "tandausaha-api" } }));
+app.get("/ready", async (c) => {
+  try {
+    await query("SELECT 1");
+    return c.json({ ok: true, data: { status: "ready" } });
+  } catch {
+    return c.json({ ok: false, error: { message: "Database belum siap." } }, 503);
+  }
+});
+
+app.route("/api/auth", authRoutes);
+app.route("/api/workspaces", workspaceRoutes);
+app.route("/api/workspaces/:workspaceId/business", businessRoutes);
+app.route("/api/workspaces/:workspaceId/catalog", catalogRoutes);
+app.route("/api/workspaces/:workspaceId/customers", customerRoutes);
+app.route("/api/workspaces/:workspaceId/invoices", invoiceRoutes);
+app.route("/api/workspaces/:workspaceId/verification", verificationRoutes);
+app.route("/api/workspaces/:workspaceId/whatsapp", whatsappRoutes);
+app.route("/api/workspaces/:workspaceId/billing", billingRoutes);
+app.route("/api/admin", adminRoutes);
+app.route("/api/public", publicRoutes);
+app.route("/api/webhooks/whatsapp", whatsappWebhookRoutes);
+
+app.notFound((c) => c.json({ ok: false, error: { message: "Tidak ditemukan." } }, 404));
+app.onError((err, c) => {
+  console.error("[api-error]", err);
+  const message = config.isProd
+    ? "Terjadi kesalahan internal."
+    : err.message || "Terjadi kesalahan internal.";
+  return c.json({ ok: false, error: { message } }, 500);
+});

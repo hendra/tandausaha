@@ -1,0 +1,247 @@
+import { Hono } from "hono";
+import { reportSchema } from "@tandausaha/shared";
+import { query } from "../db/pool.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+
+export const publicRoutes = new Hono();
+
+publicRoutes.get("/directory", async (c) => {
+  const q = (c.req.query("q") ?? "").trim();
+  const category = (c.req.query("category") ?? "").trim();
+  const location = (c.req.query("location") ?? "").trim();
+  const page = Math.max(1, Number(c.req.query("page") ?? "1") || 1);
+  const limit = Math.min(24, Math.max(1, Number(c.req.query("limit") ?? "12") || 12));
+  const offset = (page - 1) * limit;
+
+  const where: string[] = [
+    "bp.is_published = true",
+    "w.suspended_at IS NULL",
+    "w.deleted_at IS NULL",
+  ];
+  const params: unknown[] = [];
+  let i = 1;
+  if (q) {
+    where.push(`(bp.name ILIKE $${i} OR bp.description ILIKE $${i} OR bp.category ILIKE $${i})`);
+    params.push(`%${q}%`);
+    i++;
+  }
+  if (category) {
+    where.push(`bp.category ILIKE $${i}`);
+    params.push(`%${category}%`);
+    i++;
+  }
+  if (location) {
+    where.push(`(bp.location ILIKE $${i} OR bp.address ILIKE $${i})`);
+    params.push(`%${location}%`);
+    i++;
+  }
+  params.push(limit, offset);
+  const sql = `SELECT bp.name, bp.slug, bp.description, bp.category, bp.location, bp.logo_url, bp.verification_badge,
+                      (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount"
+               FROM business_profiles bp
+               JOIN workspaces w ON w.id = bp.workspace_id
+               WHERE ${where.join(" AND ")}
+               ORDER BY bp.updated_at DESC
+               LIMIT $${i} OFFSET $${i + 1}`;
+  const res = await query(sql, params);
+
+  const countParams = params.slice(0, -2);
+  const countSql = `SELECT COUNT(*)::int as total FROM business_profiles bp JOIN workspaces w ON w.id=bp.workspace_id WHERE ${where.join(" AND ")}`;
+  const countRes = await query<{ total: number }>(countSql, countParams);
+  const total = countRes.rows[0]?.total ?? 0;
+
+  return c.json({
+    ok: true,
+    data: {
+      items: res.rows.map((r: any) => ({
+        name: r.name,
+        slug: r.slug,
+        description: r.description,
+        category: r.category,
+        location: r.location,
+        logoUrl: r.logo_url,
+        verificationBadge: r.verification_badge,
+        catalogCount: r.catalogCount,
+      })),
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  });
+});
+
+publicRoutes.get("/business/:slug", async (c) => {
+  const slug = c.req.param("slug").toLowerCase();
+  const res = await query(
+    `SELECT bp.*, w.suspended_at,
+            vr.status as verification_status, vr.reviewed_at as verification_reviewed_at
+     FROM business_profiles bp
+     JOIN workspaces w ON w.id = bp.workspace_id
+     LEFT JOIN LATERAL (
+       SELECT status, reviewed_at FROM verification_requests v
+       WHERE v.workspace_id = bp.workspace_id AND v.status IN ('approved','revoked','rejected','pending')
+       ORDER BY v.created_at DESC LIMIT 1
+     ) vr ON true
+     WHERE bp.slug=$1 AND bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
+    [slug],
+  );
+  const row = res.rows[0] as any;
+  if (!row) return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
+
+  const items = await query(
+    `SELECT id, name, description, price_minor, image_url FROM catalog_items
+     WHERE workspace_id=$1 AND is_active=true ORDER BY sort_order ASC, created_at DESC`,
+    [row.workspace_id],
+  );
+
+  return c.json({
+    ok: true,
+    data: {
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      category: row.category,
+      location: row.location,
+      address: row.address,
+      openingHours: row.opening_hours,
+      whatsapp: row.whatsapp,
+      phone: row.phone,
+      email: row.email,
+      website: row.website,
+      instagram: row.instagram,
+      facebook: row.facebook,
+      tiktok: row.tiktok,
+      logoUrl: row.logo_url,
+      coverUrl: row.cover_url,
+      verificationBadge: row.verification_badge,
+      verificationStatus: row.verification_status,
+      verificationReviewedAt: row.verification_reviewed_at,
+      catalog: items.rows.map((it: any) => ({
+        id: it.id,
+        name: it.name,
+        description: it.description,
+        priceMinor: it.price_minor === null ? null : Number(it.price_minor),
+        imageUrl: it.image_url,
+      })),
+    },
+  });
+});
+
+publicRoutes.post(
+  "/business/:slug/report",
+  rateLimit({ windowMs: 60_000, max: 5, keyPrefix: "report" }),
+  async (c) => {
+    const slug = c.req.param("slug").toLowerCase();
+    const body = (await c.req.json().catch(() => ({}))) as any;
+    const parsed = reportSchema.safeParse(body);
+    if (!parsed.success)
+      return c.json(
+        {
+          ok: false,
+          error: { message: "Data laporan tidak valid.", details: parsed.error.flatten() },
+        },
+        400,
+      );
+    const bp = await query<{ id: string }>(
+      `SELECT id FROM business_profiles WHERE slug=$1 AND is_published=true`,
+      [slug],
+    );
+    const profile = bp.rows[0];
+    if (!profile)
+      return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
+    const d = parsed.data;
+    await query(
+      `INSERT INTO business_reports (business_profile_id, reason, reporter_name, reporter_email, reporter_phone)
+     VALUES ($1,$2,$3,$4,$5)`,
+      [profile.id, d.reason, d.reporterName ?? "", d.reporterEmail ?? "", d.reporterPhone ?? ""],
+    );
+    return c.json({ ok: true, data: { received: true } });
+  },
+);
+
+publicRoutes.get("/sitemap-businesses", async (c) => {
+  const res = await query<{ slug: string; updated_at: string }>(
+    `SELECT bp.slug, bp.updated_at FROM business_profiles bp
+     JOIN workspaces w ON w.id=bp.workspace_id
+     WHERE bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL
+     ORDER BY bp.updated_at DESC LIMIT 5000`,
+  );
+  return c.json({
+    ok: true,
+    data: res.rows.map((r) => ({ slug: r.slug, updatedAt: r.updated_at })),
+  });
+});
+
+publicRoutes.get("/invoice/:token", async (c) => {
+  const token = c.req.param("token");
+  const { sha256 } = await import("../lib/crypto.js");
+  const tokenHash = sha256(token);
+  const tok = await query<{ invoice_id: string }>(
+    `SELECT invoice_id FROM invoice_public_tokens WHERE token_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
+    [tokenHash],
+  );
+  const row = tok.rows[0];
+  if (!row)
+    return c.json(
+      { ok: false, error: { message: "Tautan invoice tidak valid atau sudah dicabut." } },
+      404,
+    );
+  const inv = await query(
+    `SELECT i.*, bp.name as business_name, bp.slug as business_slug, bp.address as business_address, bp.email as business_email, bp.phone as business_phone
+     FROM invoices i
+     JOIN business_profiles bp ON bp.workspace_id=i.workspace_id
+     WHERE i.id=$1`,
+    [row.invoice_id],
+  );
+  const invoice = inv.rows[0] as any;
+  if (!invoice) return c.json({ ok: false, error: { message: "Invoice tidak ditemukan." } }, 404);
+  const lines = await query(
+    `SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY position ASC`,
+    [invoice.id],
+  );
+  const payments = await query(
+    `SELECT amount_minor, paid_at, method, note FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at ASC`,
+    [invoice.id],
+  );
+  return c.json({ ok: true, data: mapPublicInvoice(invoice, lines.rows, payments.rows) });
+});
+
+function mapPublicInvoice(inv: any, lines: any[], payments: any[]) {
+  return {
+    invoiceNumber: inv.invoice_number,
+    status: inv.status,
+    customerName: inv.customer_name,
+    customerEmail: inv.customer_email,
+    customerAddress: inv.customer_address,
+    issueDate: inv.issue_date,
+    dueDate: inv.due_date,
+    currency: inv.currency,
+    subtotalMinor: Number(inv.subtotal_minor),
+    discountMinor: Number(inv.discount_minor),
+    taxPercent: Number(inv.tax_percent),
+    taxMinor: Number(inv.tax_minor),
+    totalMinor: Number(inv.total_minor),
+    amountPaidMinor: Number(inv.amount_paid_minor),
+    notes: inv.notes,
+    business: {
+      name: inv.business_name,
+      slug: inv.business_slug,
+      address: inv.business_address,
+      email: inv.business_email,
+      phone: inv.business_phone,
+    },
+    lines: lines.map((l: any) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unitPriceMinor: Number(l.unit_price_minor),
+      lineTotalMinor: Number(l.line_total_minor),
+    })),
+    payments: payments.map((p: any) => ({
+      amountMinor: Number(p.amount_minor),
+      paidAt: p.paid_at,
+      method: p.method,
+      note: p.note,
+    })),
+  };
+}

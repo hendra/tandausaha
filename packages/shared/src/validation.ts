@@ -1,0 +1,120 @@
+import { z } from "zod";
+import { WORKSPACE_ROLES, PLAN_IDS } from "./constants.js";
+
+export const emailSchema = z.string().trim().toLowerCase().email("Email tidak valid.");
+export const passwordSchema = z
+  .string()
+  .min(8, "Kata sandi minimal 8 karakter.")
+  .max(72, "Kata sandi maksimal 72 karakter.");
+export const nameSchema = z.string().trim().min(2, "Nama minimal 2 karakter.").max(100);
+export const workspaceNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Nama workspace minimal 2 karakter.")
+  .max(100);
+
+export const registerSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  password: passwordSchema,
+  workspaceName: workspaceNameSchema.optional(),
+});
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Kata sandi wajib diisi."),
+});
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1),
+  password: passwordSchema,
+});
+
+export const createWorkspaceSchema = z.object({
+  name: workspaceNameSchema,
+});
+
+export const membershipRoleSchema = z.enum(WORKSPACE_ROLES);
+export const planIdSchema = z.enum(PLAN_IDS);
+
+export const businessProfileSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: z.string().trim().min(3).max(63),
+  description: z.string().trim().max(2000).optional().default(""),
+  category: z.string().trim().max(80).optional().default(""),
+  location: z.string().trim().max(160).optional().default(""),
+  openingHours: z.string().trim().max(300).optional().default(""),
+  whatsapp: z.string().trim().max(30).optional().default(""),
+  phone: z.string().trim().max(30).optional().default(""),
+  email: z.string().trim().email().optional().or(z.literal("")).default(""),
+  website: z.string().trim().url().optional().or(z.literal("")).default(""),
+  instagram: z.string().trim().max(100).optional().default(""),
+  facebook: z.string().trim().max(100).optional().default(""),
+  tiktok: z.string().trim().max(100).optional().default(""),
+  address: z.string().trim().max(300).optional().default(""),
+  isPublished: z.boolean().optional().default(false),
+});
+
+export const catalogItemSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(1000).optional().default(""),
+  priceMinor: z.number().int().min(0).max(2_000_000_000).nullable().optional().default(null),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const customerSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().optional().or(z.literal("")).default(""),
+  phone: z.string().trim().max(30).optional().default(""),
+  address: z.string().trim().max(400).optional().default(""),
+  notes: z.string().trim().max(1000).optional().default(""),
+});
+
+export const invoiceLineSchema = z.object({
+  description: z.string().trim().min(1).max(300),
+  quantity: z.number().int().min(1).max(100000),
+  unitPriceMinor: z.number().int().min(0).max(2_000_000_000),
+});
+
+export const invoiceSchema = z.object({
+  customerId: z.string().uuid().nullable().optional(),
+  customerName: z.string().trim().min(2).max(120),
+  customerEmail: z.string().trim().email().optional().or(z.literal("")).default(""),
+  customerAddress: z.string().trim().max(400).optional().default(""),
+  issueDate: z.string().min(1),
+  dueDate: z.string().min(1),
+  currency: z.literal("IDR").default("IDR"),
+  discountMinor: z.number().int().min(0).max(2_000_000_000).default(0),
+  taxPercent: z.number().min(0).max(100).default(0),
+  notes: z.string().trim().max(2000).optional().default(""),
+  lines: z.array(invoiceLineSchema).min(1).max(100),
+});
+
+export const paymentSchema = z.object({
+  amountMinor: z.number().int().min(1).max(2_000_000_000),
+  paidAt: z.string().min(1),
+  method: z.string().trim().min(1).max(60).default("transfer"),
+  note: z.string().trim().max(500).optional().default(""),
+});
+
+export const verificationRequestSchema = z.object({
+  businessLegalName: z.string().trim().min(2).max(160),
+  businessType: z.string().trim().min(2).max(80),
+  contactName: z.string().trim().min(2).max(120),
+  contactEmail: emailSchema,
+  contactPhone: z.string().trim().min(6).max(30),
+  address: z.string().trim().min(5).max(400),
+  websiteOrSocial: z.string().trim().max(200).optional().default(""),
+  notes: z.string().trim().max(2000).optional().default(""),
+  declarationAccepted: z.literal(true, {
+    errorMap: () => ({ message: "Anda harus menyetujui pernyataan keaslian data." }),
+  }),
+});
+
+export const reportSchema = z.object({
+  reason: z.string().trim().min(10).max(2000),
+  reporterName: z.string().trim().max(120).optional().default(""),
+  reporterEmail: z.string().trim().email().optional().or(z.literal("")).default(""),
+  reporterPhone: z.string().trim().max(30).optional().default(""),
+});

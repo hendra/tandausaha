@@ -1,0 +1,25 @@
+{
+  "name": "@tandausaha/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "preview": "wrangler dev --config wrangler.toml --port 4321",
+    "typecheck": "astro check",
+    "lint": "astro check",
+    "test": "vitest run --passWithNoTests",
+    "preview:astro": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@tandausaha/shared": "workspace:*",
+    "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

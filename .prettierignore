@@ -1,0 +1,7 @@
+node_modules
+dist
+.output
+.astro
+.data
+coverage
+pnpm-lock.yaml

@@ -1,0 +1,62 @@
+---
+import '../styles/global.css';
+const { title = 'TandaUsaha', description = 'Identitas digital untuk usaha Anda.', canonical, noindex = false } = Astro.props;
+const site = import.meta.env.PUBLIC_APP_URL ?? 'http://localhost:4321';
+const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canon} />
+    {noindex && <meta name="robots" content="noindex,nofollow" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canon} />
+    <slot name="head" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="logo" href="/"><span class="logo-mark">T</span><span>TandaUsaha</span></a>
+        <nav class="nav-links">
+          <a href="/direktori">Direktori</a>
+          <a href="/harga">Harga</a>
+          <a href="/#fitur">Fitur</a>
+          <a class="btn btn-primary btn-sm" href={(import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173') + '/daftar'}>Mulai gratis</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <div class="logo"><span class="logo-mark">T</span><span>TandaUsaha</span></div>
+          <p class="muted">Identitas digital untuk usaha Anda.</p>
+          <p class="small muted">tandausaha.id</p>
+        </div>
+        <div>
+          <div class="footer-title">Produk</div>
+          <a href="/direktori">Direktori usaha</a>
+          <a href="/harga">Harga</a>
+          <a href={(import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173') + '/masuk'}>Masuk</a>
+        </div>
+        <div>
+          <div class="footer-title">Legal</div>
+          <a href="/privasi">Kebijakan privasi (draf)</a>
+          <a href="/syarat">Syarat & ketentuan (draf)</a>
+        </div>
+      </div>
+      <div class="container footer-bottom small muted">© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</div>
+    </footer>
+  </body>
+</html>

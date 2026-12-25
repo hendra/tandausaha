@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: tandausaha_test
+          POSTGRES_USER: tandausaha
+          POSTGRES_PASSWORD: tandausaha
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd="pg_isready -U tandausaha -d tandausaha_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      TEST_DATABASE_URL: postgres://tandausaha:tandausaha@localhost:5432/tandausaha_test
+      DATABASE_URL: postgres://tandausaha:tandausaha@localhost:5432/tandausaha_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build shared
+        run: bun run --filter @tandausaha/shared build
+      - name: Typecheck
+        run: NODE_OPTIONS=--max-old-space-size=4096 bun run --filter '*' typecheck
+      - name: Test (includes DB integration tests)
+        run: bun run --filter '*' test
+      - name: Build
+        run: bun run build

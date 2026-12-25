@@ -1,0 +1,59 @@
+---
+import Base from '../layouts/Base.astro';
+const apiBase = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3001';
+const q = Astro.url.searchParams.get('q') ?? '';
+const category = Astro.url.searchParams.get('category') ?? '';
+const location = Astro.url.searchParams.get('location') ?? '';
+const page = Astro.url.searchParams.get('page') ?? '1';
+const params = new URLSearchParams({ q, category, location, page, limit: '12' });
+let data: any = { items: [], total: 0, totalPages: 1, page: 1 };
+try {
+  const res = await fetch(`${apiBase}/api/public/directory?${params.toString()}`);
+  const json = await res.json();
+  if (json.ok) data = json.data;
+} catch {}
+---
+<Base title="Direktori Usaha - TandaUsaha" description="Temukan profil bisnis yang terdaftar di TandaUsaha.">
+  <section class="section">
+    <div class="container">
+      <p class="eyebrow">Direktori</p>
+      <h1 style="font-size:44px">Temukan usaha</h1>
+      <p class="lead">Jelajahi profil bisnis yang dipublikasikan di TandaUsaha.</p>
+      <form class="dir-search" method="get">
+        <input name="q" value={q} placeholder="Cari nama usaha..." />
+        <input name="category" value={category} placeholder="Kategori" />
+        <input name="location" value={location} placeholder="Lokasi" />
+        <button class="btn btn-primary" type="submit">Cari</button>
+      </form>
+
+      {data.items.length === 0 ? (
+        <div class="card"><p class="muted">Belum ada hasil. Coba kata kunci lain atau lihat nanti.</p></div>
+      ) : (
+        <div class="dir-grid">
+          {data.items.map((item: any) => (
+            <a class="dir-card" href={`/${item.slug}`}>
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+                {item.logoUrl ? <img src={item.logoUrl} alt={item.name} style="width:48px;height:48px;border-radius:12px;object-fit:cover;border:1px solid #e3eae6" /> : <div style="width:48px;height:48px;border-radius:12px;background:#e8f1ec;display:grid;place-items:center;font-weight:700;color:#2b6a4a">{item.name?.slice(0,1)}</div>}
+                <div>
+                  <div style="font-weight:700">{item.name}</div>
+                  <div class="small muted">{item.category || 'Usaha'}{item.location ? ` · ${item.location}` : ''}</div>
+                </div>
+              </div>
+              <p class="small muted" style="margin:0 0 12px">{(item.description || '').slice(0, 120) || 'Profil bisnis di TandaUsaha.'}</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <span class="badge">{item.catalogCount} item</span>
+                {item.verificationBadge === 'documents_reviewed' && <span class="badge badge-green">Dokumen ditinjau TandaUsaha</span>}
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div style="display:flex;gap:10px;margin-top:20px;align-items:center">
+        {data.page > 1 && <a class="btn btn-secondary btn-sm" href={`/direktori?${new URLSearchParams({q,category,location,page:String(data.page-1)}).toString()}`}>Sebelumnya</a>}
+        <span class="small muted">Halaman {data.page} dari {data.totalPages}</span>
+        {data.page < data.totalPages && <a class="btn btn-secondary btn-sm" href={`/direktori?${new URLSearchParams({q,category,location,page:String(data.page+1)}).toString()}`}>Berikutnya</a>}
+      </div>
+    </div>
+  </section>
+</Base>

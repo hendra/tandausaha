@@ -1,0 +1,24 @@
+name = "tandausaha-api"
+main = "src/worker.ts"
+compatibility_date = "2026-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+NODE_ENV = "production"
+APP_ENV = "production"
+STORAGE_DRIVER = "tigris"
+
+# Set real values via `wrangler secret put` / dashboard / CI secrets.
+# SUPABASE_URL =
+# SUPABASE_ANON_KEY =
+# SUPABASE_SERVICE_ROLE_KEY =
+# DATABASE_URL =  (pooled Supabase/Hyperdrive connection string)
+# TIGRIS_ENDPOINT =
+# TIGRIS_BUCKET =
+# TIGRIS_ACCESS_KEY_ID =
+# TIGRIS_SECRET_ACCESS_KEY =
+
+# Optional: bind Hyperdrive for Postgres connection pooling.
+# [[hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "<hyperdrive-config-id>"

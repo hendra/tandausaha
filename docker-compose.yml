@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tandausaha
+      POSTGRES_USER: tandausaha
+      POSTGRES_PASSWORD: tandausaha
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tandausaha -d tandausaha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # Optional: run full stack in containers (for local dev)
+  api:
+    image: oven/bun:1.4.4
+    working_dir: /app
+    command: sh -c "bun install && bun run db:migrate && bun run dev:api"
+    volumes:
+      - ./:/app
+      - api_node_modules:/app/node_modules
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://tandausaha:tandausaha@postgres:5432/tandausaha
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      API_HOST: 0.0.0.0
+      CORS_ORIGINS: http://localhost:4321,http://localhost:5173
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["full"]
+
+  web:
+    image: oven/bun:1.4.4
+    working_dir: /app
+    command: sh -c "bun install && bun run --filter @tandausaha/web dev -- --host 0.0.0.0 --port 4321"
+    volumes:
+      - ./:/app
+      - web_node_modules:/app/node_modules
+    env_file:
+      - .env
+    environment:
+      PUBLIC_API_URL: http://localhost:3001
+      PUBLIC_APP_URL: http://localhost:4321
+      PUBLIC_DASHBOARD_URL: http://localhost:5173
+    ports:
+      - "4321:4321"
+    depends_on:
+      - api
+    profiles: ["full"]
+
+  dashboard:
+    image: oven/bun:1.4.4
+    working_dir: /app
+    command: sh -c "bun install && bun run --filter @tandausaha/dashboard dev -- --host 0.0.0.0 --port 5173"
+    volumes:
+      - ./:/app
+      - dashboard_node_modules:/app/node_modules
+    env_file:
+      - .env
+    environment:
+      VITE_API_URL: http://localhost:3001
+      VITE_APP_URL: http://localhost:4321
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+    profiles: ["full"]
+
+volumes:
+  postgres_data:
+  api_node_modules:
+  web_node_modules:
+  dashboard_node_modules:

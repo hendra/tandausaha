@@ -1,0 +1,132 @@
+---
+import Base from '../layouts/Base.astro';
+import { formatIDR } from '@tandausaha/shared';
+const { slug } = Astro.params;
+const apiBase = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3001';
+const appBase = import.meta.env.PUBLIC_APP_URL ?? 'http://localhost:4321';
+let business: any = null;
+let notFound = false;
+try {
+  const res = await fetch(`${apiBase}/api/public/business/${encodeURIComponent(slug ?? '')}`);
+  const json = await res.json();
+  if (json.ok) business = json.data; else notFound = true;
+} catch { notFound = true; }
+if (notFound || !business) {
+  Astro.response.status = 404;
+}
+const wa = business?.whatsapp?.replace(/[^0-9]/g, '');
+const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent('Halo, saya melihat profil Anda di TandaUsaha.')}` : null;
+const title = business ? `${business.name} - TandaUsaha` : 'Profil tidak ditemukan - TandaUsaha';
+const desc = business ? (business.description || `Profil bisnis ${business.name} di TandaUsaha.`).slice(0, 160) : 'Profil bisnis tidak ditemukan.';
+const jsonLd = business ? {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: business.name,
+  description: business.description || undefined,
+  url: `${appBase}/${business.slug}`,
+  telephone: business.phone || undefined,
+  email: business.email || undefined,
+  address: business.address ? { '@type': 'PostalAddress', streetAddress: business.address, addressLocality: business.location || undefined, addressCountry: 'ID' } : undefined,
+  image: business.logoUrl || undefined,
+} : null;
+---
+<Base title={title} description={desc}>
+  {business && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} slot="head" />}
+  <section class="section">
+    <div class="container">
+      {!business ? (
+        <div class="card"><h1 style="font-size:32px">Profil tidak ditemukan</h1><p class="muted">Halaman bisnis ini tidak tersedia atau belum dipublikasikan.</p><a class="btn btn-secondary" href="/direktori">Kembali ke direktori</a></div>
+      ) : (
+        <div class="stack" style="display:flex;flex-direction:column;gap:20px">
+          <div class="profile-hero">
+            {business.coverUrl ? <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} /> : <div class="profile-cover"></div>}
+            <div class="profile-body">
+              <div class="profile-head">
+                <div class="profile-id">
+                  {business.logoUrl ? <img class="avatar" src={business.logoUrl} alt={`Logo ${business.name}`} /> : <div class="avatar" style="display:grid;place-items:center;font-weight:800;color:#2b6a4a;font-size:24px">{business.name.slice(0,1)}</div>}
+                  <div>
+                    <p class="eyebrow" style="margin-bottom:8px">Profil bisnis</p>
+                    <h1 style="font-size:36px;margin-bottom:6px">{business.name}</h1>
+                    <div class="muted">{business.category || 'Usaha'}{business.location ? ` · ${business.location}` : ''}</div>
+                    <div style="margin-top:10px">
+                      <span class="pill">Informasi dinyatakan pemilik usaha</span>
+                      {business.verificationBadge === 'documents_reviewed' && <span class="pill" style="background:#e6f4ec;color:#1f6a45">Dokumen ditinjau TandaUsaha</span>}
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  {waLink && <a class="btn btn-primary" href={waLink} target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>}
+                  {business.phone && <a class="btn btn-secondary" href={`tel:${business.phone}`}>Telepon</a>}
+                </div>
+              </div>
+              {business.description && <p style="margin:18px 0 0;color:#3f4d46;max-width:800px">{business.description}</p>}
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px">
+            <div class="card">
+              <h2 style="font-size:24px">Katalog</h2>
+              {business.catalog.length === 0 ? <p class="muted">Belum ada item katalog.</p> : (
+                <div class="catalog-grid">
+                  {business.catalog.map((item: any) => (
+                    <div class="catalog-item">
+                      {item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" /> : <div style="height:170px;background:#f2f5f3"></div>}
+                      <div class="pad">
+                        <div style="font-weight:700;margin-bottom:4px">{item.name}</div>
+                        <div class="small muted" style="margin-bottom:8px">{item.description}</div>
+                        <div style="font-weight:700;color:#1f6a45">{item.priceMinor === null ? 'Hubungi untuk harga' : formatIDR(item.priceMinor)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="card">
+                <h3 style="margin-top:0">Kontak & info</h3>
+                {business.address && <p class="small"><strong>Alamat:</strong><br/>{business.address}</p>}
+                {business.openingHours && <p class="small"><strong>Jam buka:</strong><br/>{business.openingHours}</p>}
+                {business.email && <p class="small"><strong>Email:</strong><br/><a href={`mailto:${business.email}`}>{business.email}</a></p>}
+                {business.website && <p class="small"><strong>Website:</strong><br/><a href={business.website} target="_blank" rel="noopener noreferrer">{business.website}</a></p>}
+                {business.instagram && <p class="small"><strong>Instagram:</strong><br/>{business.instagram}</p>}
+                {business.tiktok && <p class="small"><strong>TikTok:</strong><br/>{business.tiktok}</p>}
+              </div>
+              <div class="card">
+                <h3 style="margin-top:0">Transparansi</h3>
+                <p class="small muted">Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan absolut, atau persetujuan pemerintah.</p>
+                {business.verificationReviewedAt && <p class="small muted">Review terakhir: {new Date(business.verificationReviewedAt).toLocaleDateString('id-ID')}</p>}
+              </div>
+              <div class="card">
+                <h3 style="margin-top:0">Laporkan profil</h3>
+                <p class="small muted">Laporkan jika profil ini melanggar atau menyamar.</p>
+                <form id="report-form">
+                  <textarea name="reason" required minlength="10" placeholder="Jelaskan alasan laporan..." style="width:100%;padding:10px;border:1px solid #ccd8d1;border-radius:10px;font:inherit;min-height:90px"></textarea>
+                  <input name="reporterEmail" type="email" placeholder="Email Anda (opsional)" style="width:100%;padding:10px;border:1px solid #ccd8d1;border-radius:10px;font:inherit;margin-top:8px" />
+                  <button class="btn btn-secondary" style="margin-top:10px" type="submit">Kirim laporan</button>
+                  <p id="report-msg" class="small muted" style="margin-top:8px"></p>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+  {business && (
+    <script define:vars={{ apiBase, slug: business.slug }}>
+      const form = document.getElementById('report-form');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const msg = document.getElementById('report-msg');
+        msg.textContent = 'Mengirim...';
+        try {
+          const res = await fetch(`${apiBase}/api/public/business/${slug}/report`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ reason: fd.get('reason'), reporterEmail: fd.get('reporterEmail') }) });
+          const json = await res.json();
+          msg.textContent = json.ok ? 'Laporan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim laporan.');
+          if (json.ok) form.reset();
+        } catch { msg.textContent = 'Gagal mengirim laporan.'; }
+      });
+    </script>
+  )}
+</Base>

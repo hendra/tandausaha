@@ -1,0 +1,65 @@
+---
+import Base from '../layouts/Base.astro';
+const dash = import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173';
+---
+<Base title="TandaUsaha - Identitas digital untuk usaha Anda" description="Buat halaman bisnis, terima kontak pelanggan, kelola invoice, dan kembangkan kehadiran digital usaha Anda dengan TandaUsaha.">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">Untuk UMKM & bisnis lokal Indonesia</span>
+        <h1>Identitas digital untuk usaha Anda.</h1>
+        <p class="lead">TandaUsaha membantu bisnis tampil profesional dengan halaman publik, katalog layanan, invoice, dan alat komunikasi pelanggan dalam satu tempat.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href={`${dash}/daftar`}>Buat profil bisnis</a>
+          <a class="btn btn-secondary" href="/direktori">Lihat direktori usaha</a>
+        </div>
+        <p class="small muted">Mulai gratis. Tanpa klaim sertifikasi resmi. Anda tetap mengontrol data usaha Anda.</p>
+      </div>
+      <div class="hero-card">
+        <div class="mock-profile">
+          <div class="mock-cover"></div>
+          <div class="mock-body">
+            <span class="mock-badge">Contoh profil publik</span>
+            <h3 style="margin:12px 0 6px">Kopi Nusantara</h3>
+            <p class="muted small" style="margin:0 0 12px">Kedai kopi lokal · Bandung</p>
+            <p class="small muted" style="margin:0 0 14px">Menu, jam buka, WhatsApp, dan lokasi dalam satu tautan: <strong>tandausaha.id/kopi-nusantara</strong></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="pill">Katalog</span><span class="pill">WhatsApp</span><span class="pill">QR Code</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="fitur">
+    <div class="container">
+      <p class="eyebrow">Fitur utama</p>
+      <h2>Satu platform untuk fondasi bisnis online.</h2>
+      <p class="lead">Mulai dari profil publik, lalu aktifkan alat operasional saat bisnis Anda tumbuh.</p>
+      <div class="cards">
+        <div class="card"><div class="feature-icon">01</div><h3>Halaman bisnis</h3><p>Profil publik dengan slug unik, katalog, kontak, jam buka, dan QR code.</p></div>
+        <div class="card"><div class="feature-icon">02</div><h3>Invoice digital</h3><p>Buat invoice profesional, catat pembayaran, dan bagikan tautan aman ke pelanggan.</p></div>
+        <div class="card"><div class="feature-icon">03</div><h3>WhatsApp & verifikasi</h3><p>Tautan WhatsApp langsung, inbox mock untuk pengembangan, dan alur permintaan verifikasi yang transparan.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="cards">
+        <div class="card"><h3>Untuk UMKM</h3><p>Tampil kredibel saat pelanggan mencari nama usaha Anda di internet.</p></div>
+        <div class="card"><h3>Untuk freelancer</h3><p>Kirim invoice rapi dan simpan data pelanggan dalam satu workspace.</p></div>
+        <div class="card"><h3>Untuk tim kecil</h3><p>Undang anggota, atur peran, dan kelola bisnis bersama.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="container" style="text-align:center">
+      <h2>Siap membuat identitas digital usaha Anda?</h2>
+      <p class="lead" style="margin-left:auto;margin-right:auto">Daftar gratis, lengkapi profil, dan bagikan tautan bisnis Anda.</p>
+      <a class="btn btn-primary" href={`${dash}/daftar`}>Mulai sekarang</a>
+    </div>
+  </section>
+</Base>

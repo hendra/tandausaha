@@ -1,0 +1,46 @@
+{
+  "name": "@tandausaha/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/index.ts",
+    "start": "node --env-file=../../.env dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:migrate": "tsx --env-file=../../.env src/db/migrate.ts up",
+    "db:migrate:down": "tsx --env-file=../../.env src/db/migrate.ts down",
+    "db:seed": "tsx --env-file=../../.env src/db/seed.ts",
+    "db:reset": "tsx --env-file=../../.env src/db/reset.ts",
+    "dev:worker": "wrangler dev --config wrangler.toml --local --port 3001",
+    "build:worker": "wrangler deploy --dry-run --config wrangler.toml --outdir dist-worker"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1030.0",
+    "@aws-sdk/s3-request-presigner": "^3.1030.0",
+    "@hono/node-server": "^2.2.0",
+    "@hono/zod-validator": "^0.9.2",
+    "@supabase/supabase-js": "^2.104.3",
+    "@tandausaha/shared": "workspace:*",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "hono": "^5.0.5",
+    "nanoid": "^6.0.2",
+    "node-pg-migrate": "^9.0.1",
+    "nodemailer": "^11.1.0",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}
