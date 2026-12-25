@@ -559,10 +559,46 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 24px 32px;
   flex-wrap: wrap;
+  padding: 28px 32px;
   background: linear-gradient(135deg, #fff 0%, var(--brand-soft) 100%);
   border-color: var(--tint2);
+}
+.blog-cta-copy {
+  flex: 1 1 360px;
+  max-width: 580px;
+}
+.blog-cta-copy h2 {
+  margin: 10px 0 8px;
+  font-size: clamp(20px, 2.4vw, 24px);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.blog-cta-copy p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.blog-cta-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .blog-cta {
+    padding: 22px 20px;
+    gap: 18px;
+  }
+  .blog-cta-actions {
+    width: 100%;
+  }
+  .blog-cta-actions .btn {
+    flex: 1 1 auto;
+  }
 }
 .blog-progress {
   position: fixed;
