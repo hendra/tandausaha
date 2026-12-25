@@ -18,7 +18,13 @@ import { query } from "./db/pool.js";
 
 export const app = new Hono();
 
-app.use("*", secureHeaders());
+const defaultSecureHeaders = secureHeaders();
+const publicMediaSecureHeaders = secureHeaders({ crossOriginResourcePolicy: "cross-origin" });
+app.use("*", (c, next) =>
+  c.req.path.startsWith("/api/public/media/")
+    ? publicMediaSecureHeaders(c, next)
+    : defaultSecureHeaders(c, next),
+);
 app.use(
   "*",
   cors({
