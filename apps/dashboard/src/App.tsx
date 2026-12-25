@@ -10,6 +10,7 @@ import {
 import { api, getError, openApiBlob, PUBLIC_APP_URL } from "./api";
 import { optimizeImageFile } from "./lib/image-optimize";
 import { supabase } from "./lib/supabase";
+import { pickWorkspaceId } from "./lib/workspace-selection";
 import {
   buildGoogleMapsEmbedUrl,
   buildGoogleMapsLink,
@@ -159,11 +160,14 @@ export function App() {
       }
       const data = await api<Me>("/api/auth/me");
       setMe(data);
-      const targetId = preferredWorkspaceId ?? workspaceId;
-      const ws = data.workspaces.find((w) => w.workspaceId === targetId) ?? data.workspaces[0];
-      if (ws) {
-        setWorkspaceId(ws.workspaceId);
-        localStorage.setItem("tu_ws", ws.workspaceId);
+      const nextWorkspaceId = pickWorkspaceId(
+        data.workspaces,
+        preferredWorkspaceId,
+        workspaceId,
+      );
+      if (nextWorkspaceId) {
+        setWorkspaceId(nextWorkspaceId);
+        localStorage.setItem("tu_ws", nextWorkspaceId);
       }
     } catch {
       setMe(null);
