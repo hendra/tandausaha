@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -568,6 +568,153 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
   const set = (k: string, v: any) => setData((d: any) => ({ ...d, [k]: v }));
+
+  type RegionItem = { code: string; name: string };
+  const [provinces, setProvinces] = useState<RegionItem[]>([]);
+  const [regencies, setRegencies] = useState<RegionItem[]>([]);
+  const [districts, setDistricts] = useState<RegionItem[]>([]);
+  const [villages, setVillages] = useState<RegionItem[]>([]);
+  const [geocodeBusy, setGeocodeBusy] = useState(false);
+  const [geocodeStatus, setGeocodeStatus] = useState("");
+  const [mapsManual, setMapsManual] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<RegionItem[]>("/api/public/regions/provinces")
+      .then((list) => {
+        if (!cancelled) setProvinces(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedProvinceCode = useMemo(() => {
+    const val = (data?.province || "").trim().toLowerCase();
+    return provinces.find((p) => p.name.toLowerCase() === val)?.code ?? "";
+  }, [provinces, data?.province]);
+
+  useEffect(() => {
+    if (!selectedProvinceCode) {
+      setRegencies([]);
+      return;
+    }
+    let cancelled = false;
+    api<RegionItem[]>(`/api/public/regions/regencies/${selectedProvinceCode}`)
+      .then((list) => {
+        if (!cancelled) setRegencies(list);
+      })
+      .catch(() => {
+        if (!cancelled) setRegencies([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProvinceCode]);
+
+  const selectedRegencyCode = useMemo(() => {
+    const val = (data?.regency || "").trim().toLowerCase();
+    return regencies.find((r) => r.name.toLowerCase() === val)?.code ?? "";
+  }, [regencies, data?.regency]);
+
+  useEffect(() => {
+    if (!selectedRegencyCode) {
+      setDistricts([]);
+      return;
+    }
+    let cancelled = false;
+    api<RegionItem[]>(`/api/public/regions/districts/${selectedRegencyCode}`)
+      .then((list) => {
+        if (!cancelled) setDistricts(list);
+      })
+      .catch(() => {
+        if (!cancelled) setDistricts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRegencyCode]);
+
+  const selectedDistrictCode = useMemo(() => {
+    const val = (data?.district || "").trim().toLowerCase();
+    return districts.find((d) => d.name.toLowerCase() === val)?.code ?? "";
+  }, [districts, data?.district]);
+
+  useEffect(() => {
+    if (!selectedDistrictCode) {
+      setVillages([]);
+      return;
+    }
+    let cancelled = false;
+    api<RegionItem[]>(`/api/public/regions/villages/${selectedDistrictCode}`)
+      .then((list) => {
+        if (!cancelled) setVillages(list);
+      })
+      .catch(() => {
+        if (!cancelled) setVillages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDistrictCode]);
+
+  const fullAddressForGeocode = useMemo(() => {
+    if (!data) return "";
+    return [data.address, data.village, data.district, data.regency, data.province]
+      .map((v: string) => (v || "").trim())
+      .filter(Boolean)
+      .join(", ");
+  }, [data?.address, data?.village, data?.district, data?.regency, data?.province]);
+
+  const runGeocode = async (queryText: string) => {
+    if (queryText.length < 4) return;
+    setGeocodeBusy(true);
+    setGeocodeStatus("Mencari koordinat...");
+    try {
+      const res = await api<{
+        lat: number | null;
+        lon: number | null;
+        displayName: string;
+        googleMapsUrl: string;
+      }>(`/api/workspaces/${ws.workspaceId}/business/geocode?q=${encodeURIComponent(queryText)}`);
+      setData((d: any) => (d ? { ...d, googleMapsUrl: res.googleMapsUrl } : d));
+      setGeocodeStatus(
+        res.lat !== null
+          ? `Koordinat ditemukan (${res.lat.toFixed(5)}, ${res.lon?.toFixed(5)})`
+          : "Tautan Google Maps dibuat dari alamat.",
+      );
+    } catch {
+      setGeocodeStatus("");
+    } finally {
+      setGeocodeBusy(false);
+    }
+  };
+
+  const prevAddressRef = useRef<string | null>(null);
+  useEffect(() => {
+    prevAddressRef.current = null;
+  }, [ws.workspaceId]);
+
+  useEffect(() => {
+    if (!data) return;
+    if (prevAddressRef.current === null) {
+      prevAddressRef.current = fullAddressForGeocode;
+      // Only auto-geocode on initial load if no Google Maps URL is saved yet
+      if ((data.googleMapsUrl || "").trim()) return;
+    } else if (prevAddressRef.current === fullAddressForGeocode) {
+      return;
+    } else {
+      prevAddressRef.current = fullAddressForGeocode;
+    }
+    if (mapsManual) return;
+    const hasRegionOrAddress = Boolean((data.address || "").trim() || (data.regency || "").trim());
+    if (!hasRegionOrAddress || fullAddressForGeocode.length < 4) return;
+    const timer = window.setTimeout(() => {
+      void runGeocode(fullAddressForGeocode);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [fullAddressForGeocode, mapsManual, ws.workspaceId, data?.googleMapsUrl]);
   const schedule: OpeningHoursSchedule =
     data?.openingHoursSchedule ?? createDefaultOpeningHoursSchedule();
   const updateSchedule = (next: OpeningHoursSchedule) => {
@@ -1012,36 +1159,111 @@ function BusinessPage({ ws }: { ws: Workspace }) {
               <p className="card-sub">Detail wilayah dan titik lokasi agar pelanggan mudah menemukan usaha Anda.</p>
               <div className="form-grid">
                 <Field label="Provinsi">
-                  <input
+                  <select
                     value={data.province || ""}
-                    onChange={(e) => set("province", e.target.value)}
-                    placeholder="cth. Jawa Barat"
-                    maxLength={100}
-                  />
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMapsManual(false);
+                      setData((d: any) => ({
+                        ...d,
+                        province: val,
+                        regency: "",
+                        district: "",
+                        village: "",
+                      }));
+                    }}
+                  >
+                    <option value="">Pilih provinsi...</option>
+                    {provinces.map((p) => (
+                      <option key={p.code} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))}
+                    {data.province &&
+                      !provinces.some((p) => p.name.toLowerCase() === data.province.toLowerCase()) && (
+                        <option value={data.province}>{data.province}</option>
+                      )}
+                  </select>
                 </Field>
                 <Field label="Kabupaten / Kota">
-                  <input
+                  <select
                     value={data.regency || ""}
-                    onChange={(e) => set("regency", e.target.value)}
-                    placeholder="cth. Kota Bandung"
-                    maxLength={100}
-                  />
+                    disabled={!data.province}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMapsManual(false);
+                      setData((d: any) => ({
+                        ...d,
+                        regency: val,
+                        district: "",
+                        village: "",
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {data.province ? "Pilih kabupaten / kota..." : "Pilih provinsi dahulu"}
+                    </option>
+                    {regencies.map((r) => (
+                      <option key={r.code} value={r.name}>
+                        {r.name}
+                      </option>
+                    ))}
+                    {data.regency &&
+                      !regencies.some((r) => r.name.toLowerCase() === data.regency.toLowerCase()) && (
+                        <option value={data.regency}>{data.regency}</option>
+                      )}
+                  </select>
                 </Field>
                 <Field label="Kecamatan">
-                  <input
+                  <select
                     value={data.district || ""}
-                    onChange={(e) => set("district", e.target.value)}
-                    placeholder="cth. Coblong"
-                    maxLength={100}
-                  />
+                    disabled={!data.regency}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMapsManual(false);
+                      setData((d: any) => ({
+                        ...d,
+                        district: val,
+                        village: "",
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {data.regency ? "Pilih kecamatan..." : "Pilih kabupaten / kota dahulu"}
+                    </option>
+                    {districts.map((d) => (
+                      <option key={d.code} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                    {data.district &&
+                      !districts.some((d) => d.name.toLowerCase() === data.district.toLowerCase()) && (
+                        <option value={data.district}>{data.district}</option>
+                      )}
+                  </select>
                 </Field>
                 <Field label="Kelurahan / Desa">
-                  <input
+                  <select
                     value={data.village || ""}
-                    onChange={(e) => set("village", e.target.value)}
-                    placeholder="cth. Dago"
-                    maxLength={100}
-                  />
+                    disabled={!data.district}
+                    onChange={(e) => {
+                      setMapsManual(false);
+                      set("village", e.target.value);
+                    }}
+                  >
+                    <option value="">
+                      {data.district ? "Pilih kelurahan / desa..." : "Pilih kecamatan dahulu"}
+                    </option>
+                    {villages.map((v) => (
+                      <option key={v.code} value={v.name}>
+                        {v.name}
+                      </option>
+                    ))}
+                    {data.village &&
+                      !villages.some((v) => v.name.toLowerCase() === data.village.toLowerCase()) && (
+                        <option value={data.village}>{data.village}</option>
+                      )}
+                  </select>
                 </Field>
               </div>
               <div className="stack" style={{ gap: 14, marginTop: 14 }}>
@@ -1049,26 +1271,43 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   <textarea
                     rows={2}
                     value={data.address || ""}
-                    onChange={(e) => set("address", e.target.value)}
+                    onChange={(e) => {
+                      setMapsManual(false);
+                      set("address", e.target.value);
+                    }}
                     placeholder="cth. Jl. Ir. H. Juanda No. 12, RT 02/RW 05"
                     maxLength={300}
                   />
                 </Field>
                 <Field
                   label="Link Google Maps"
-                  hint="Tempel tautan Google Maps usaha Anda (diawali https://)."
+                  hint={geocodeStatus || "Terisi otomatis dari alamat, atau tempel tautan Google Maps Anda."}
                 >
                   <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
                     <input
                       type="url"
                       style={{ flex: 1 }}
                       value={data.googleMapsUrl || ""}
-                      onChange={(e) => set("googleMapsUrl", e.target.value)}
-                      placeholder="https://maps.google.com/?q=..."
+                      onChange={(e) => {
+                        setMapsManual(true);
+                        set("googleMapsUrl", e.target.value);
+                      }}
+                      placeholder="https://www.google.com/maps?q=..."
                       maxLength={500}
                       pattern="https?://.+"
                       title="Link Google Maps harus diawali http:// atau https://"
                     />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={geocodeBusy || fullAddressForGeocode.length < 4}
+                      onClick={() => {
+                        setMapsManual(false);
+                        void runGeocode(fullAddressForGeocode);
+                      }}
+                    >
+                      {geocodeBusy ? "Mencari..." : "Auto-isi"}
+                    </button>
                     {mapsSearchUrl && (
                       <a
                         className="btn btn-secondary btn-sm"
@@ -1100,7 +1339,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
             <div className="card card-pad">
               <h3 className="card-title">Jam operasional</h3>
               <p className="card-sub">Pilih hari buka dan tambahkan satu atau beberapa sesi jam operasional per hari.</p>
-              <div className="btn-row" style={{ marginBottom: 12 }}>
+              <div className="oh-toolbar">
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -1123,50 +1362,33 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   Samakan jam Senin
                 </button>
               </div>
-              <div className="stack" style={{ gap: 10 }}>
+              <div className="oh-list">
                 {OPERATING_DAYS.map((day) => {
                   const dayCfg = schedule[day.key] ?? { isOpen: false, slots: [{ open: "08:00", close: "17:00" }] };
                   return (
                     <div
                       key={day.key}
-                      style={{
-                        border: "1px solid var(--line)",
-                        borderRadius: 10,
-                        padding: "10px 12px",
-                        background: dayCfg.isOpen ? "var(--surface)" : "var(--bg)",
-                      }}
+                      className={`oh-row ${dayCfg.isOpen ? "oh-row--open" : ""}`}
                     >
-                      <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
-                        <label className="inline-check" style={{ fontWeight: 700, minWidth: 110, margin: 0 }}>
-                          <input
-                            type="checkbox"
-                            checked={dayCfg.isOpen}
-                            onChange={() => toggleDay(day.key)}
-                          />
-                          <span>{day.label}</span>
-                        </label>
-                        {!dayCfg.isOpen ? (
-                          <span className="small muted">Tutup</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => addSlot(day.key)}
-                            disabled={dayCfg.slots.length >= 6}
-                          >
-                            + Tambah jam
-                          </button>
-                        )}
-                      </div>
-                      {dayCfg.isOpen && (
-                        <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+                      <label className="oh-day">
+                        <input
+                          type="checkbox"
+                          checked={dayCfg.isOpen}
+                          onChange={() => toggleDay(day.key)}
+                        />
+                        <span>{day.label}</span>
+                      </label>
+                      {!dayCfg.isOpen ? (
+                        <span className="oh-closed-label">Tutup</span>
+                      ) : (
+                        <div className="oh-slots">
                           {dayCfg.slots.map((slot, idx) => (
-                            <div key={idx} className="row" style={{ gap: 8, alignItems: "center" }}>
+                            <div key={idx} className="oh-slot">
                               <select
+                                className="tu-select"
                                 aria-label={`${day.label} buka ${idx + 1}`}
                                 value={slot.open}
                                 onChange={(e) => updateSlot(day.key, idx, "open", e.target.value)}
-                                style={{ width: "auto", minWidth: 96 }}
                               >
                                 {OPERATING_TIME_OPTIONS.map((t) => (
                                   <option key={t} value={t}>
@@ -1174,12 +1396,12 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                                   </option>
                                 ))}
                               </select>
-                              <span className="small muted">s/d</span>
+                              <span className="small muted">–</span>
                               <select
+                                className="tu-select"
                                 aria-label={`${day.label} tutup ${idx + 1}`}
                                 value={slot.close}
                                 onChange={(e) => updateSlot(day.key, idx, "close", e.target.value)}
-                                style={{ width: "auto", minWidth: 96 }}
                               >
                                 {OPERATING_TIME_OPTIONS.map((t) => (
                                   <option key={t} value={t}>
@@ -1201,12 +1423,22 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                           ))}
                         </div>
                       )}
+                      {dayCfg.isOpen && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => addSlot(day.key)}
+                          disabled={dayCfg.slots.length >= 6}
+                        >
+                          + Tambah jam
+                        </button>
+                      )}
                     </div>
                   );
                 })}
               </div>
-              <div className="small muted" style={{ marginTop: 10 }}>
-                Ringkasan: {effectiveOpeningHours || "Belum diatur"}
+              <div className="oh-summary">
+                <strong>Ringkasan:</strong> {effectiveOpeningHours || "Belum diatur"}
               </div>
             </div>
 

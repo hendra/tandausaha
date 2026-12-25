@@ -175,6 +175,47 @@ businessRoutes.get("/qr", requireWorkspaceMember(), async (c) => {
   return c.json({ ok: true, data: { url: publicUrl, qrDataUrl: dataUrl } });
 });
 
+businessRoutes.get("/geocode", requireWorkspaceMember(), async (c) => {
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length < 3) {
+    return c.json({ ok: false, error: { message: "Alamat terlalu singkat untuk geocoding." } }, 400);
+  }
+  const fallbackUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "TandaUsaha/1.0 (https://tandausaha.id)",
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      return c.json({ ok: true, data: { lat: null, lon: null, displayName: q, googleMapsUrl: fallbackUrl } });
+    }
+    const items = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+    const top = items[0];
+    if (top?.lat && top?.lon) {
+      const lat = Number(top.lat);
+      const lon = Number(top.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        return c.json({
+          ok: true,
+          data: {
+            lat,
+            lon,
+            displayName: top.display_name ?? q,
+            googleMapsUrl: `https://www.google.com/maps?q=${lat},${lon}`,
+          },
+        });
+      }
+    }
+  } catch {
+    // fallback to Google Maps search URL
+  }
+  return c.json({ ok: true, data: { lat: null, lon: null, displayName: q, googleMapsUrl: fallbackUrl } });
+});
+
 function mapProfile(row: any) {
   if (!row) return null;
   return {

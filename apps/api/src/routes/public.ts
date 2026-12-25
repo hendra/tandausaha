@@ -6,6 +6,50 @@ import { rateLimit } from "../middleware/rateLimit.js";
 
 export const publicRoutes = new Hono();
 
+async function proxyRegion(c: any, path: string, errorMessage: string) {
+  try {
+    const res = await fetch(`https://wilayah.id/api/${path}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) throw new Error(`Upstream region error (${res.status})`);
+    const json = (await res.json()) as { data?: Array<{ code: string; name: string }> };
+    const items = Array.isArray(json.data) ? json.data : [];
+    c.header("Cache-Control", "public, max-age=86400, s-maxage=86400");
+    return c.json({ ok: true, data: items });
+  } catch {
+    return c.json({ ok: false, error: { message: errorMessage } }, 502);
+  }
+}
+
+publicRoutes.get("/regions/provinces", (c) =>
+  proxyRegion(c, "provinces.json", "Gagal memuat daftar provinsi."),
+);
+
+publicRoutes.get("/regions/regencies/:provinceCode", (c) => {
+  const code = c.req.param("provinceCode").trim();
+  if (!/^\d{2}$/.test(code)) {
+    return c.json({ ok: false, error: { message: "Kode provinsi tidak valid." } }, 400);
+  }
+  return proxyRegion(c, `regencies/${code}.json`, "Gagal memuat daftar kabupaten/kota.");
+});
+
+publicRoutes.get("/regions/districts/:regencyCode", (c) => {
+  const code = c.req.param("regencyCode").trim();
+  if (!/^\d{2}\.\d{2}$/.test(code)) {
+    return c.json({ ok: false, error: { message: "Kode kabupaten/kota tidak valid." } }, 400);
+  }
+  return proxyRegion(c, `districts/${code}.json`, "Gagal memuat daftar kecamatan.");
+});
+
+publicRoutes.get("/regions/villages/:districtCode", (c) => {
+  const code = c.req.param("districtCode").trim();
+  if (!/^\d{2}\.\d{2}\.\d{2}$/.test(code)) {
+    return c.json({ ok: false, error: { message: "Kode kecamatan tidak valid." } }, 400);
+  }
+  return proxyRegion(c, `villages/${code}.json`, "Gagal memuat daftar kelurahan/desa.");
+});
+
 publicRoutes.get("/directory", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
   const category = (c.req.query("category") ?? "").trim();
