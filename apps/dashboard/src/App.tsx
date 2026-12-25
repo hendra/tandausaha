@@ -3529,7 +3529,7 @@ function BillingPage({ ws }: { ws: Workspace; reloadMe: () => Promise<void> }) {
               <p className="small muted">{p.description}</p>
               <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7 }}>
                 <li>{p.limits.maxWorkspaces ?? 3} workspace</li>
-                <li>{p.limits.maxMembers} anggota per workspace</li>
+                <li>{p.limits.maxMembers} anggota untuk seluruh workspace</li>
                 <li>{p.limits.maxCatalogItems} item katalog per workspace</li>
                 <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
                 {WHATSAPP_FEATURE_ENABLED && (

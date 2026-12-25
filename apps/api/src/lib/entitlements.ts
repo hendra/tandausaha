@@ -16,7 +16,17 @@ export async function enforceLimit(
   const plan = await getWorkspacePlan(workspaceId);
   if (kind === "members") {
     const c = await query<{ c: string }>(
-      `SELECT COUNT(*)::text as c FROM workspace_memberships WHERE workspace_id=$1`,
+      `WITH owner_workspaces AS (
+         SELECT DISTINCT wm_owner.workspace_id
+         FROM workspace_memberships wm_owner
+         JOIN workspace_memberships wm_cur
+           ON wm_cur.user_id = wm_owner.user_id AND wm_cur.role = 'owner'
+         JOIN workspaces w ON w.id = wm_owner.workspace_id
+         WHERE wm_cur.workspace_id = $1 AND wm_owner.role = 'owner' AND w.deleted_at IS NULL
+       )
+       SELECT COUNT(DISTINCT user_id)::text as c
+       FROM workspace_memberships
+       WHERE workspace_id IN (SELECT workspace_id FROM owner_workspaces)`,
       [workspaceId],
     );
     return {

@@ -85,7 +85,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     faqs: [
       {
         q: "Apakah membuat profil bisnis online di TandaUsaha benar-benar gratis?",
-        a: "Ya. Paket Gratis TandaUsaha mencakup hingga 3 workspace, 2 anggota per workspace, 10 item katalog per workspace, 10 invoice per bulan, ekspor PDF, dan halaman profil publik + QR code tanpa biaya berlangganan.",
+        a: "Ya. Paket Gratis TandaUsaha mencakup hingga 3 workspace, 2 anggota untuk seluruh workspace, 10 item katalog per workspace, 10 invoice per bulan, ekspor PDF, dan halaman profil publik + QR code tanpa biaya berlangganan.",
       },
       {
         q: "Apakah perlu punya website atau domain sendiri terlebih dahulu?",
@@ -324,7 +324,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
       },
       {
         q: "Apakah staf saya bisa ikut membuat invoice tanpa menjadi pemilik akun?",
-        a: "Ya. Paket Gratis mendukung 2 anggota per workspace dengan peran (owner, admin, member) yang dapat diatur di menu Tim & akses.",
+        a: "Ya. Paket Gratis mendukung 2 anggota untuk seluruh workspace dengan peran (owner, admin, member) yang dapat diatur di menu Tim & akses.",
       },
     ],
     relatedSlugs: [

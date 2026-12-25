@@ -139,17 +139,29 @@ workspaceRoutes.post(
     );
     if (!existingMember.rowCount) {
       const plan = PLAN_DEFINITIONS[m.planId as PlanId] ?? PLAN_DEFINITIONS.free;
-      const countRes = await query<{ c: number }>(
-        `SELECT COUNT(*)::int as c FROM workspace_memberships WHERE workspace_id=$1`,
-        [m.workspaceId],
+      const countRes = await query<{ c: number; has_target: boolean }>(
+        `WITH owner_workspaces AS (
+           SELECT DISTINCT wm_owner.workspace_id
+           FROM workspace_memberships wm_owner
+           JOIN workspace_memberships wm_cur
+             ON wm_cur.user_id = wm_owner.user_id AND wm_cur.role = 'owner'
+           JOIN workspaces w ON w.id = wm_owner.workspace_id
+           WHERE wm_cur.workspace_id = $1 AND wm_owner.role = 'owner' AND w.deleted_at IS NULL
+         )
+         SELECT COUNT(DISTINCT wm_all.user_id)::int as c,
+                BOOL_OR(wm_all.user_id = $2) as has_target
+         FROM workspace_memberships wm_all
+         WHERE wm_all.workspace_id IN (SELECT workspace_id FROM owner_workspaces)`,
+        [m.workspaceId, target.id],
       );
       const memberCount = countRes.rows[0]?.c ?? 0;
-      if (memberCount >= plan.limits.maxMembers) {
+      const alreadyInAccount = !!countRes.rows[0]?.has_target;
+      if (!alreadyInAccount && memberCount >= plan.limits.maxMembers) {
         return c.json(
           {
             ok: false,
             error: {
-              message: `Batas anggota paket ${plan.name} tercapai (${plan.limits.maxMembers}). Upgrade paket untuk menambah anggota.`,
+              message: `Batas anggota paket ${plan.name} tercapai (maksimal ${plan.limits.maxMembers} anggota untuk seluruh workspace).`,
             },
           },
           400,
