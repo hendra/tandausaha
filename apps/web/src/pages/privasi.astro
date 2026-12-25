@@ -2,27 +2,88 @@
 export const prerender = true;
 import Base from '../layouts/Base.astro';
 ---
-<Base title="Kebijakan Privasi (Draf) - TandaUsaha" description="Draf kebijakan privasi TandaUsaha. Perlu review hukum sebelum diluncurkan.">
-  <section class="section"><div class="container"><div class="prose">
-    <p class="eyebrow">Draf - perlu review hukum</p>
-    <h1>Kebijakan Privasi (Draf)</h1>
-    <p><strong>Penting:</strong> Dokumen ini adalah template draf untuk pengembangan produk dan <strong>bukan nasihat hukum</strong> serta bukan pernyataan kepatuhan yang telah disertifikasi. Harus ditinjau penasihat hukum sebelum peluncuran publik.</p>
-    <h2>Data yang kami proses</h2>
-    <ul>
-      <li>Data akun: nama, email, kata sandi (disimpan sebagai hash).</li>
-      <li>Data workspace/bisnis: nama usaha, profil publik, katalog, kontak bisnis yang Anda masukkan.</li>
-      <li>Data operasional: pelanggan, invoice, pembayaran manual, pesan inbox, log audit.</li>
-      <li>Dokumen verifikasi: file yang Anda unggah untuk review TandaUsaha (akses dibatasi).</li>
-    </ul>
-    <h2>Tujuan pemrosesan</h2>
-    <p>Menyediakan layanan TandaUsaha, autentikasi, dukungan, keamanan, pencegahan penyalahgunaan, dan fitur yang Anda minta.</p>
-    <h2>Akses & keamanan</h2>
-    <p>Data workspace dibatasi berdasarkan keanggotaan dan peran. Dokumen verifikasi bersifat privat dan hanya dapat diakses oleh pemilik/admin workspace terkait dan admin platform yang berwenang. Kami menerapkan kontrol akses server-side, validasi input, dan logging terbatas.</p>
-    <h2>Retensi & penghapusan (asumsi awal)</h2>
-    <p>Data akun/workspace disimpan selama akun aktif. Permintaan penghapusan/ekspor akan diproses sesuai prosedur operasional yang akan ditetapkan. Dokumen verifikasi sebaiknya disimpan hanya selama diperlukan untuk review dan audit, lalu dihapus/anonymized sesuai kebijakan final.</p>
-    <h2>Data pihak ketiga</h2>
-    <p>Jika Anda mengaktifkan integrasi (mis. WhatsApp Business Platform atau payment gateway), data tertentu dapat diproses oleh penyedia pihak ketiga sesuai konfigurasi dan kebijakan mereka.</p>
-    <h2>Kontak</h2>
-    <p>Kontak privasi akan ditentukan sebelum peluncuran produksi.</p>
-  </div></div></section>
+<Base
+  title="Kebijakan Privasi - TandaUsaha"
+  description="Kebijakan Privasi TandaUsaha mengenai pengumpulan, penggunaan, penyimpanan, dan perlindungan data pengguna serta bisnis."
+>
+  <section class="section">
+    <div class="container">
+      <div class="prose">
+        <p class="eyebrow">Legal · Berlaku efektif Desember 2026</p>
+        <h1>Kebijakan Privasi</h1>
+        <p>
+          Kebijakan Privasi ini menjelaskan bagaimana <strong>TandaUsaha</strong> (<code>tandausaha.id</code>)
+          mengumpulkan, menggunakan, menyimpan, dan melindungi data pribadi serta data usaha yang Anda
+          berikan saat menggunakan layanan kami.
+        </p>
+
+        <h2>1. Data yang Kami Kumpulkan</h2>
+        <ul>
+          <li>
+            <strong>Data Akun:</strong> nama lengkap, alamat email, kata sandi (dikelola melalui
+            autentikasi terenkripsi), serta informasi sesi login.
+          </li>
+          <li>
+            <strong>Data Workspace &amp; Profil Bisnis:</strong> nama workspace, nama usaha, slug URL,
+            kategori, deskripsi, wilayah/alamat, jam operasional, kontak bisnis (WhatsApp, telepon,
+            email, website, media sosial), logo, foto sampul, galeri, dan item katalog.
+          </li>
+          <li>
+            <strong>Data Operasional:</strong> daftar pelanggan, invoice, catatan pembayaran manual,
+            dan log aktivitas (audit log) di dalam workspace Anda.
+          </li>
+          <li>
+            <strong>Dokumen Verifikasi:</strong> berkas pendukung yang Anda unggah untuk pengajuan
+            verifikasi usaha (disimpan secara privat dengan akses terbatas).
+          </li>
+        </ul>
+
+        <h2>2. Tujuan Penggunaan Data</h2>
+        <ul>
+          <li>Menyediakan, mengoperasikan, dan memelihara layanan TandaUsaha.</li>
+          <li>Menampilkan halaman profil bisnis publik dan direktori usaha sesuai status publikasi yang Anda pilih.</li>
+          <li>Memproses permintaan verifikasi usaha dan menjaga integritas platform dari penyalahgunaan atau penipuan.</li>
+          <li>Mengirimkan pemberitahuan terkait akun, keamanan, dan dukungan teknis.</li>
+        </ul>
+
+        <h2>3. Visibilitas Publik &amp; Kontrol Akses</h2>
+        <p>
+          Informasi yang Anda isi pada <strong>Profil Bisnis</strong> dan <strong>Katalog</strong> hanya akan
+          tampil secara publik apabila Anda memilih untuk mempublikasikan profil tersebut. Data pelanggan,
+          invoice, dan dokumen verifikasi bersifat privat dan dibatasi berdasarkan keanggotaan serta peran
+          (owner, admin, member) di dalam workspace. Dokumen verifikasi hanya dapat diakses oleh
+          owner/admin workspace terkait dan tim peninjau TandaUsaha yang berwenang.
+        </p>
+
+        <h2>4. Penyimpanan &amp; Keamanan Data</h2>
+        <p>
+          Kami menerapkan kontrol akses berbasis peran di sisi server, validasi input, enkripsi koneksi
+          (HTTPS/TLS), serta pemisahan penyimpanan objek publik dan privat. Metadata EXIF/lokasi pada gambar
+          yang diunggah melalui dashboard dihapus sebelum diunggah ke penyimpanan.
+        </p>
+
+        <h2>5. Retensi &amp; Penghapusan Data</h2>
+        <p>
+          Data akun dan workspace disimpan selama akun Anda aktif. Anda dapat memperbarui informasi profil
+          atau menonaktifkan/menghapus workspace melalui menu pengaturan di dashboard. Permintaan
+          penghapusan akun atau data lebih lanjut dapat diajukan melalui kontak resmi kami.
+        </p>
+
+        <h2>6. Layanan Pihak Ketiga</h2>
+        <p>
+          TandaUsaha menggunakan infrastruktur cloud, autentikasi, dan penyimpanan objek pihak ketiga yang
+          andal untuk menjalankan layanan. Apabila di kemudian hari Anda mengaktifkan integrasi tambahan
+          (seperti WhatsApp Business Platform atau penyedia pembayaran), pemrosesan data terkait juga
+          tunduk pada kebijakan penyedia tersebut.
+        </p>
+
+        <h2>7. Perubahan &amp; Kontak</h2>
+        <p>
+          Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu dan akan menampilkan tanggal
+          pembaruan terbaru di halaman ini. Untuk pertanyaan terkait privasi atau permintaan data, silakan
+          hubungi kami melalui email di <a href="mailto:halo@tandausaha.id">halo@tandausaha.id</a>.
+        </p>
+      </div>
+    </div>
+  </section>
 </Base>

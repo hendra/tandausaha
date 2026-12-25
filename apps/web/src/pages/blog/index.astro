@@ -1,0 +1,114 @@
+---
+export const prerender = true;
+import Base from '../../layouts/Base.astro';
+import { BLOG_POSTS } from '../../data/blog';
+import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../../lib/env';
+
+const site = PUBLIC_APP_URL;
+const dash = PUBLIC_DASHBOARD_URL;
+const categories = ['Semua', 'Profil Bisnis', 'Katalog Digital', 'Invoice & Keuangan', 'Promosi & Kepercayaan'] as const;
+
+const blogSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Blog',
+  name: 'Blog TandaUsaha',
+  description: 'Panduan praktis identitas digital, katalog produk online, invoice PDF gratis, dan strategi kepercayaan pelanggan untuk UMKM Indonesia.',
+  url: `${site}/blog`,
+  publisher: {
+    '@type': 'Organization',
+    name: 'TandaUsaha',
+    url: site,
+  },
+  blogPost: BLOG_POSTS.map((post) => ({
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.description,
+    url: `${site}/blog/${post.slug}`,
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt,
+  })),
+};
+---
+<Base
+  title="Blog TandaUsaha - Panduan Profil Bisnis Online, Katalog & Invoice UMKM"
+  description="Kumpulan panduan praktis SEO & bisnis untuk UMKM Indonesia: cara membuat profil bisnis online gratis, katalog produk di HP, invoice PDF, dan QR code usaha."
+>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify(blogSchema)} />
+  </Fragment>
+
+  <section class="section">
+    <div class="container">
+      <p class="eyebrow">Blog &amp; Panduan UMKM</p>
+      <h1 style="font-size:clamp(30px,5vw,44px);margin-bottom:10px">
+        Panduan Tampil Profesional &amp; Dipercaya Online
+      </h1>
+      <p class="lead">
+        Strategi praktis membangun profil bisnis online gratis, katalog produk digital, dan invoice PDF rapi
+        untuk UMKM, freelancer, dan bisnis lokal Indonesia.
+      </p>
+
+      <div class="blog-filter-row" role="tablist" aria-label="Filter kategori artikel">
+        {categories.map((cat, idx) => (
+          <button
+            type="button"
+            class={`blog-filter-btn ${idx === 0 ? 'is-active' : ''}`}
+            data-blog-filter={cat}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      <div class="blog-grid" id="blog-grid">
+        {BLOG_POSTS.map((post) => (
+          <a class="blog-card" href={`/blog/${post.slug}`} data-blog-category={post.category}>
+            <div class="blog-card-top">
+              <div class="blog-card-meta">
+                <span class="badge">{post.category}</span>
+                <span class="small muted">{post.readingMinutes} menit baca</span>
+              </div>
+              <h2 class="blog-card-title">{post.title}</h2>
+              <p class="small muted" style="margin:0;line-height:1.6">{post.description}</p>
+            </div>
+            <div class="blog-card-foot">
+              <span class="small" style="font-weight:700;color:var(--brand)">Baca panduan →</span>
+              <span class="small muted">{new Date(post.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+
+      <div class="card blog-cta" style="margin-top:36px">
+        <div>
+          <span class="badge badge-green" style="margin-bottom:10px">100% Gratis Memulai</span>
+          <h2 style="margin:0 0 8px;font-size:26px">Siap Buat Profil Bisnis &amp; Invoice PDF Gratis?</h2>
+          <p class="muted" style="margin:0;max-width:600px">
+            Dapatkan tautan profil usaha <strong>tandausaha.id/nama-usaha</strong>, katalog produk, QR code siap cetak,
+            dan invoice PDF dalam 5 menit.
+          </p>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;flex-shrink:0">
+          <a class="btn btn-primary" href={`${dash}/daftar`}>Buat profil gratis</a>
+          <a class="btn btn-secondary" href="/direktori">Lihat direktori usaha</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const buttons = document.querySelectorAll('[data-blog-filter]');
+    const cards = document.querySelectorAll('[data-blog-category]');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.getAttribute('data-blog-filter') || 'Semua';
+        buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
+        cards.forEach((card) => {
+          if (!(card instanceof HTMLElement)) return;
+          const match = cat === 'Semua' || card.getAttribute('data-blog-category') === cat;
+          card.style.display = match ? '' : 'none';
+        });
+      });
+    });
+  </script>
+</Base>

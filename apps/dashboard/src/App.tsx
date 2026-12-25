@@ -287,6 +287,13 @@ function DashboardShell({
     { to: "/billing", label: "Langganan", icon: "billing" },
     { to: "/profil-saya", label: "Profil saya", icon: "user" },
   ];
+  const openCreateWorkspace = () => {
+    if (me.workspaces.length >= 3) {
+      toast.error("Batas workspace paket Gratis tercapai (maksimal 3 workspace).");
+      return;
+    }
+    setCreateWorkspaceOpen(true);
+  };
   const loc = useLocation();
   const isNavActive = (to: string) =>
     loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
@@ -325,7 +332,7 @@ function DashboardShell({
           <button
             className="ws-add"
             type="button"
-            onClick={() => setCreateWorkspaceOpen(true)}
+            onClick={openCreateWorkspace}
           >
             + Tambah workspace
           </button>
@@ -407,7 +414,7 @@ function DashboardShell({
             type="button"
             className="mobile-ws-add"
             aria-label="Tambah workspace"
-            onClick={() => setCreateWorkspaceOpen(true)}
+            onClick={openCreateWorkspace}
           >
             +
           </button>
@@ -1040,7 +1047,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       <div className="page-header">
         <div>
           <h2>Profil bisnis</h2>
-          <p>Kelola identitas publik usaha Anda — perubahan langsung terlihat di pratinjau.</p>
+          <p>Kelola identitas publik usaha Anda. Perubahan langsung terlihat di pratinjau.</p>
         </div>
         <div className="btn-row">
           <button className="btn btn-secondary" type="button" onClick={togglePublish}>
@@ -1824,7 +1831,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                 {shortUrl}
               </div>
               <div className="seo-snippet-title">
-                {data.name || "Nama usaha"} — {data.category || "Usaha lokal"} di {(displayLocation || "Indonesia").split(",")[0]} | TandaUsaha
+                {data.name || "Nama usaha"} - {data.category || "Usaha lokal"} di {(displayLocation || "Indonesia").split(",")[0]} | TandaUsaha
               </div>
               <p className="seo-snippet-desc">
                 {data.tagline ? `${data.tagline}. ` : ""}
@@ -2199,7 +2206,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
                       <td style={{ verticalAlign: "middle" }}>
                         {c.email && <div className="small" style={{ fontWeight: 600 }}>{c.email}</div>}
                         {c.phone && <div className="small muted mono" style={{ marginTop: 2 }}>{c.phone}</div>}
-                        {!c.email && !c.phone && <span className="small muted">—</span>}
+                        {!c.email && !c.phone && <span className="small muted">-</span>}
                       </td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap", verticalAlign: "middle" }}>
                         <button
@@ -3459,8 +3466,8 @@ function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
   );
 }
 
-function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<void> }) {
-  const { data, loading, error, reload } = useAsync<any>(
+function BillingPage({ ws }: { ws: Workspace; reloadMe: () => Promise<void> }) {
+  const { data, loading, error } = useAsync<any>(
     () => api(`/api/workspaces/${ws.workspaceId}/billing`),
     [ws.workspaceId],
   );
@@ -3468,50 +3475,13 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
     () => api(`/api/workspaces/${ws.workspaceId}/billing/plans`),
     [ws.workspaceId],
   );
-  const changePlan = async (planId: string) => {
-    try {
-      const r = await api<any>(`/api/workspaces/${ws.workspaceId}/billing/checkout`, {
-        method: "POST",
-        body: JSON.stringify({ planId }),
-      });
-      toast.success(r.message || "Paket diperbarui.");
-      await reload();
-      await reloadMe();
-    } catch (e) {
-      toast.error(getError(e));
-    }
-  };
-  const cancel = async () => {
-    try {
-      await api(`/api/workspaces/${ws.workspaceId}/billing/cancel`, { method: "POST" });
-      toast.success("Paket dikembalikan ke Gratis.");
-      await reload();
-      await reloadMe();
-    } catch (e) {
-      toast.error(getError(e));
-    }
-  };
   return (
     <div className="stack">
       <div className="page-header">
         <div>
           <h2>Langganan</h2>
-          <p>
-            Paket dan batas fitur workspace. Harga berlabel "contoh" adalah placeholder yang bisa
-            dikonfigurasi.
-          </p>
+          <p>Saat ini seluruh fitur TandaUsaha tersedia pada paket Gratis.</p>
         </div>
-      </div>
-      <div className="alert alert-warn">
-        <div style={{ fontWeight: 800, marginBottom: 6 }}>Pembayaran nyata belum aktif</div>
-        <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
-          <li>
-            Checkout di lingkungan ini menggunakan <strong>provider mock</strong> (tanpa tagihan nyata).
-          </li>
-          <li>
-            Integrasi payment gateway Indonesia memerlukan konfigurasi, verifikasi, dan kepatuhan yang sesuai.
-          </li>
-        </ul>
       </div>
       <div className="card card-pad">
         <div className="spread">
@@ -3524,21 +3494,12 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
             ) : (
               <div className="row" style={{ gap: 10 }}>
                 <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em" }}>
-                  {data?.plan?.name ?? data?.planId}
+                  {data?.plan?.name ?? "Gratis"}
                 </span>
                 <StatusBadge status={data?.subscription?.status ?? "active"} />
               </div>
             )}
           </div>
-          {ws.role === "owner" && data?.planId && data.planId !== "free" && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void cancel()}
-            >
-              Kembali ke Gratis
-            </button>
-          )}
         </div>
       </div>
       <div className="grid grid-3">
@@ -3550,27 +3511,26 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
-              borderColor: p.id === ws.planId ? "var(--brand)" : undefined,
-              boxShadow: p.id === ws.planId ? "0 0 0 1px var(--brand)" : undefined,
+              borderColor: "var(--brand)",
+              boxShadow: "0 0 0 1px var(--brand)",
             }}
           >
             <div>
               <div className="spread" style={{ gap: 8 }}>
                 <h3 className="card-title" style={{ margin: 0 }}>{p.name}</h3>
-                {p.id === ws.planId && <span className="badge badge-green">Paket aktif</span>}
+                <span className="badge badge-green">Paket aktif</span>
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, margin: "10px 0 6px", fontVariantNumeric: "tabular-nums" }}>
-                {p.priceIdrMonthly === 0
-                  ? "Rp0"
-                  : `Rp${Number(p.priceIdrMonthly).toLocaleString("id-ID")}`}
+                Rp0
                 <span className="small muted" style={{ fontWeight: 500 }}>
                   /bulan
                 </span>
               </div>
               <p className="small muted">{p.description}</p>
               <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7 }}>
-                <li>{p.limits.maxMembers} anggota</li>
-                <li>{p.limits.maxCatalogItems} item katalog</li>
+                <li>{p.limits.maxWorkspaces ?? 3} workspace</li>
+                <li>{p.limits.maxMembers} anggota per workspace</li>
+                <li>{p.limits.maxCatalogItems} item katalog per workspace</li>
                 <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
                 {WHATSAPP_FEATURE_ENABLED && (
                   <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
@@ -3579,16 +3539,9 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
               </ul>
             </div>
             <div style={{ marginTop: 16 }}>
-              {ws.role === "owner" && p.id !== ws.planId && p.id !== "free" && (
-                <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => void changePlan(p.id)}>
-                  Pilih (mock)
-                </button>
-              )}
-              {p.id === ws.planId && (
-                <button className="btn btn-secondary" style={{ width: "100%" }} disabled>
-                  Paket aktif
-                </button>
-              )}
+              <button className="btn btn-secondary" style={{ width: "100%" }} disabled>
+                Paket aktif
+              </button>
             </div>
           </div>
         ))}

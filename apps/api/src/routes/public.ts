@@ -113,7 +113,7 @@ publicRoutes.get("/directory", async (c) => {
     i++;
   }
   params.push(limit, offset);
-  const sql = `SELECT bp.name, bp.slug, bp.tagline, bp.description, bp.category, bp.location, bp.province, bp.regency, bp.logo_url, bp.verification_badge,
+  const sql = `SELECT bp.name, bp.slug, bp.tagline, bp.description, bp.category, bp.location, bp.province, bp.regency, bp.logo_url, bp.cover_url, bp.verification_badge,
                       (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount",
                       COUNT(*) OVER()::int as "_total"
                FROM business_profiles bp
@@ -145,6 +145,7 @@ publicRoutes.get("/directory", async (c) => {
         province: r.province ?? "",
         regency: r.regency ?? "",
         logoUrl: r.logo_url,
+        coverUrl: r.cover_url,
         verificationBadge: r.verification_badge,
         catalogCount: r.catalogCount,
       })),

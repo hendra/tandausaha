@@ -268,7 +268,7 @@ export function AuthPage({
       <p className="tu-auth-sub">
         {mode === "login"
           ? "Kelola profil bisnis, katalog, invoice digital, dan pesan pelanggan."
-          : "Mulai gratis dalam hitungan menit — tanpa domain atau hosting sendiri."}
+          : "Mulai gratis dalam hitungan menit, tanpa domain atau hosting sendiri."}
       </p>
 
       {error && <div className="tu-auth-alert tu-auth-alert--error">{error}</div>}

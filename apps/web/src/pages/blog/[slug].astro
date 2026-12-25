@@ -1,0 +1,227 @@
+---
+export const prerender = true;
+import Base from '../../layouts/Base.astro';
+import { BLOG_POSTS, type BlogPost } from '../../data/blog';
+import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../../lib/env';
+
+export function getStaticPaths() {
+  return BLOG_POSTS.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props as { post: BlogPost };
+const site = PUBLIC_APP_URL;
+const dash = PUBLIC_DASHBOARD_URL;
+const canonicalUrl = `${site}/blog/${post.slug}`;
+const relatedPosts = post.relatedSlugs
+  .map((s) => BLOG_POSTS.find((p) => p.slug === s))
+  .filter((p): p is BlogPost => Boolean(p));
+
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: post.title,
+  description: post.description,
+  keywords: [post.primaryKeyword, ...post.secondaryKeywords].join(', '),
+  datePublished: post.publishedAt,
+  dateModified: post.updatedAt,
+  mainEntityOfPage: canonicalUrl,
+  image: `${site}/og-image.webp`,
+  author: {
+    '@type': 'Organization',
+    name: 'Tim Editorial TandaUsaha',
+    url: site,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'TandaUsaha',
+    url: site,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${site}/favicon.svg`,
+    },
+  },
+};
+
+const faqSchema = post.faqs.length > 0
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: post.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.a,
+        },
+      })),
+    }
+  : null;
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Beranda', item: site },
+    { '@type': 'ListItem', position: 2, name: 'Blog', item: `${site}/blog` },
+    { '@type': 'ListItem', position: 3, name: post.title, item: canonicalUrl },
+  ],
+};
+---
+<Base
+  title={post.metaTitle}
+  description={post.description}
+  canonical={canonicalUrl}
+  ogType="article"
+>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
+    {faqSchema && <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />}
+    <script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
+  </Fragment>
+
+  <section class="section">
+    <div class="container">
+      <div class="prose blog-article">
+        <nav class="profile-breadcrumb" aria-label="Breadcrumb" style="margin-bottom:14px">
+          <a href="/">Beranda</a>
+          <span aria-hidden="true">/</span>
+          <a href="/blog">Blog</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{post.category}</span>
+        </nav>
+
+        <div class="blog-meta">
+          <span class="badge">{post.category}</span>
+          <span class="small muted">Tim Editorial TandaUsaha</span>
+          <span class="small muted">·</span>
+          <span class="small muted">
+            Diperbarui {new Date(post.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+          </span>
+          <span class="small muted">·</span>
+          <span class="small muted">{post.readingMinutes} menit baca</span>
+        </div>
+
+        <h1 style="margin-top:10px">{post.title}</h1>
+
+        <div class="blog-quick-answer" role="note" aria-label="Ringkasan cepat">
+          <div class="blog-quick-label">Ringkasan Cepat</div>
+          <p style="margin:0">{post.quickAnswer}</p>
+        </div>
+
+        <nav class="blog-toc" aria-label="Daftar isi artikel">
+          <div class="small" style="font-weight:800;margin-bottom:8px">Daftar Isi</div>
+          <ul>
+            {post.sections.map((sec) => (
+              <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
+            ))}
+            {post.faqs.length > 0 && (
+              <li><a href="#faq">Pertanyaan yang Sering Diajukan (FAQ)</a></li>
+            )}
+          </ul>
+        </nav>
+
+        {post.sections.map((sec) => (
+          <section id={sec.id}>
+            <h2>{sec.heading}</h2>
+            {sec.blocks.map((b) => {
+              if (b.type === 'p') return <p>{b.text}</p>;
+              if (b.type === 'h3') return <h3>{b.text}</h3>;
+              if (b.type === 'ul') {
+                return (
+                  <ul>
+                    {b.items.map((it) => <li>{it}</li>)}
+                  </ul>
+                );
+              }
+              if (b.type === 'ol') {
+                return (
+                  <ol>
+                    {b.items.map((it) => <li>{it}</li>)}
+                  </ol>
+                );
+              }
+              if (b.type === 'callout') {
+                return (
+                  <div class="blog-callout">
+                    <div style="font-weight:800;margin-bottom:4px">{b.title}</div>
+                    <p style="margin:0">{b.text}</p>
+                  </div>
+                );
+              }
+              if (b.type === 'table') {
+                return (
+                  <div class="blog-table-wrap">
+                    <table class="blog-table">
+                      <thead>
+                        <tr>
+                          {b.headers.map((h) => <th>{h}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {b.rows.map((row) => (
+                          <tr>
+                            {row.map((cell) => <td>{cell}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              }
+              return null;
+            })}
+          </section>
+        ))}
+
+        {post.faqs.length > 0 && (
+          <section id="faq" class="blog-faq">
+            <h2>Pertanyaan yang Sering Diajukan (FAQ)</h2>
+            <div class="blog-faq-list">
+              {post.faqs.map((f) => (
+                <div class="blog-faq-item">
+                  <h3>{f.q}</h3>
+                  <p style="margin:0">{f.a}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div class="card blog-cta" style="margin-top:34px">
+          <div>
+            <span class="badge badge-green" style="margin-bottom:8px">Paket Gratis Tersedia</span>
+            <h2 style="margin:0 0 6px;font-size:22px">Terapkan Langsung di TandaUsaha</h2>
+            <p class="small muted" style="margin:0">
+              Buat profil bisnis online, tampilkan hingga 10 item katalog, cetak QR code SVG, dan buat
+              invoice PDF gratis tanpa kartu kredit.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0">
+            <a class="btn btn-primary" href={`${dash}/daftar`}>Mulai gratis</a>
+            <a class="btn btn-secondary" href="/direktori">Jelajahi direktori</a>
+          </div>
+        </div>
+
+        {relatedPosts.length > 0 && (
+          <section style="margin-top:42px;padding-top:28px;border-top:1px solid var(--line)">
+            <h2 style="margin-top:0">Artikel Terkait</h2>
+            <div class="blog-related-grid">
+              {relatedPosts.map((rp) => (
+                <a class="blog-card" href={`/blog/${rp.slug}`}>
+                  <div class="blog-card-top">
+                    <span class="badge">{rp.category}</span>
+                    <div style="font-weight:800;font-size:15.5px;line-height:1.35;margin-top:8px">{rp.title}</div>
+                  </div>
+                  <div class="small" style="font-weight:700;color:var(--brand);margin-top:10px">Baca →</div>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  </section>
+</Base>

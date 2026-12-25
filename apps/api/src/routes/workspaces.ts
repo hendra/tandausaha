@@ -35,6 +35,25 @@ workspaceRoutes.get("/", async (c) => {
 workspaceRoutes.post("/", zValidator("json", createWorkspaceSchema), async (c) => {
   const user = c.get("user")!;
   const { name } = c.req.valid("json");
+  const countRes = await query<{ c: number }>(
+    `SELECT COUNT(*)::int as c
+     FROM workspace_memberships wm
+     JOIN workspaces w ON w.id = wm.workspace_id
+     WHERE wm.user_id = $1 AND w.deleted_at IS NULL`,
+    [user.id],
+  );
+  const maxWorkspaces = PLAN_DEFINITIONS.free.limits.maxWorkspaces;
+  if ((countRes.rows[0]?.c ?? 0) >= maxWorkspaces) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          message: `Batas workspace paket Gratis tercapai (maksimal ${maxWorkspaces} workspace).`,
+        },
+      },
+      403,
+    );
+  }
   const result = await withTransaction(async (tx) => {
     const wsRes = await tx.query(
       `INSERT INTO workspaces (name, plan_id, created_by) VALUES ($1,'free',$2) RETURNING id, name, plan_id as "planId"`,

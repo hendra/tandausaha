@@ -55,6 +55,13 @@ try {
           {data.items.map((item: any) => (
             <a class="dir-card" href={`/${item.slug}`} style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
               <div>
+                {item.coverUrl ? (
+                  <div class="dir-card-cover">
+                    <img src={item.coverUrl} alt={`Sampul ${item.name}`} loading="lazy" decoding="async" />
+                  </div>
+                ) : (
+                  <div class="dir-card-cover dir-card-cover--fallback" aria-hidden="true" />
+                )}
                 <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
                   {item.logoUrl ? (
                     <img

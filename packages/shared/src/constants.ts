@@ -16,6 +16,7 @@ export const PLAN_DEFINITIONS: Record<
     priceIdrMonthly: number | null; // null = gratis; angka adalah contoh placeholder
     description: string;
     limits: {
+      maxWorkspaces: number;
       maxMembers: number;
       maxCatalogItems: number;
       maxInvoicesPerMonth: number;
@@ -33,6 +34,7 @@ export const PLAN_DEFINITIONS: Record<
     priceIdrMonthly: 0,
     description: "Mulai tampil online dan kirim invoice dasar.",
     limits: {
+      maxWorkspaces: 3,
       maxMembers: 2,
       maxCatalogItems: 10,
       maxInvoicesPerMonth: 10,
@@ -49,6 +51,7 @@ export const PLAN_DEFINITIONS: Record<
     priceIdrMonthly: 99000,
     description: "Untuk usaha yang mulai aktif melayani pelanggan.",
     limits: {
+      maxWorkspaces: 5,
       maxMembers: 5,
       maxCatalogItems: 50,
       maxInvoicesPerMonth: 100,
@@ -65,6 +68,7 @@ export const PLAN_DEFINITIONS: Record<
     priceIdrMonthly: 249000,
     description: "Untuk tim yang butuh kapasitas lebih besar.",
     limits: {
+      maxWorkspaces: 10,
       maxMembers: 20,
       maxCatalogItems: 500,
       maxInvoicesPerMonth: 1000,

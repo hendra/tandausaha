@@ -12,6 +12,7 @@ const site = PUBLIC_APP_URL;
 
 const TRUST = [
   'Gratis untuk memulai',
+  'Backlink gratis untuk website usaha Anda',
   'Tanpa domain & hosting sendiri',
   'Siap dibagikan ke WhatsApp & medsos',
 ];
@@ -32,7 +33,7 @@ const PROBLEMS: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'help-circle',
     title: 'Pelanggan ragu usaha masih buka',
-    body: 'Tanpa jam operasional, lokasi jelas, dan katalog harga yang transparan, calon pembeli menunda bertanya — lalu memilih kompetitor.',
+    body: 'Tanpa jam operasional, lokasi jelas, dan katalog harga yang transparan, calon pembeli menunda bertanya, lalu memilih kompetitor.',
   },
   {
     icon: 'message-circle',
@@ -49,6 +50,7 @@ const FEATURES: { id: string; icon: IconName; title: string; body: string; point
     body: 'Profil publik profesional dengan alamat tandausaha.id/nama-usaha, katalog produk, jam buka, lokasi, dan QR code.',
     points: [
       'Slug unik tandausaha.id/nama-usaha yang mudah diingat',
+      'Backlink gratis dengan mendaftarkan website usaha Anda di profil publik',
       'Katalog layanan & daftar harga rapi dalam satu halaman',
       'QR code usaha otomatis untuk dicetak di kemasan & kasir',
     ],
@@ -119,6 +121,10 @@ const FAQS = [
     a: 'TandaUsaha dirancang untuk pemilik UMKM, kedai, toko lokal, penyedia jasa, freelancer, dan tim kecil di Indonesia yang ingin tampil profesional di internet tanpa perlu membeli domain atau membangun website dari nol.',
   },
   {
+    q: 'Apakah saya bisa mendapatkan backlink gratis untuk website usaha saya?',
+    a: 'Ya. Saat mendaftar dan mempublikasikan profil bisnis gratis di TandaUsaha, Anda dapat mencantumkan URL website resmi usaha Anda di halaman profil publik dan direktori usaha untuk membantu visibilitas SEO website Anda.',
+  },
+  {
     q: 'Bagaimana pelanggan menemukan dan menghubungi usaha saya?',
     a: 'Bagikan tautan tandausaha.id/nama-usaha atau QR code usaha Anda di bio Instagram, TikTok, status WhatsApp, Google Maps, kemasan produk, dan etalase toko. Usaha Anda juga dapat tampil di Direktori TandaUsaha agar pelanggan langsung melihat katalog dan menghubungi WhatsApp Anda.',
   },
@@ -154,7 +160,7 @@ const orgSchema = {
 <html lang="id">
   <head>
     <BaseHead
-      title="TandaUsaha — Identitas Digital, Profil Bisnis & Invoice UMKM Indonesia"
+      title="TandaUsaha - Identitas Digital, Profil Bisnis & Invoice UMKM Indonesia"
       description="Buat halaman profil bisnis online tandausaha.id/nama-usaha secara gratis. Lengkapi katalog, jam buka, QR code, invoice digital, dan tombol WhatsApp dalam satu tautan."
     >
       <script type="application/ld+json" set:html={JSON.stringify(orgSchema).replace(/</g, '\\u003c')} />
@@ -165,7 +171,7 @@ const orgSchema = {
     <div class="tu-shell">
       <header class="tu-header">
         <div class="tu-wrap tu-header-inner">
-          <a href="#atas" aria-label="TandaUsaha — ke atas" class="tu-logo">
+          <a href="#atas" aria-label="TandaUsaha - ke atas" class="tu-logo">
             <span class="tu-logo-mark">
               T
               <span aria-hidden="true" class="tu-logo-dot"></span>
@@ -174,7 +180,7 @@ const orgSchema = {
           </a>
           <nav class="tu-nav" aria-label="Navigasi utama">
             <a class="tu-nav-link" href="/direktori">Direktori</a>
-            <a class="tu-nav-link" href="/harga">Harga</a>
+            <a class="tu-nav-link" href="/blog">Blog</a>
             <a class="tu-nav-link tu-nav-hide-xs" href="#fitur">Fitur</a>
             <a class="tu-nav-link tu-nav-faq" href="#faq">FAQ</a>
             <a href={`${dash}/daftar`} class="tu-nav-cta tu-gradient">Buat profil gratis</a>
@@ -584,7 +590,7 @@ const orgSchema = {
                   class="tu-rise tu-hidden"
                   style="margin-top:1.25rem;font-size:15px;line-height:1.625;color:var(--muted)"
                 >
-                  <p style="margin:0 0 0.75rem">Kedai kopi lokal di Bandung. Menu, jam buka, WhatsApp, dan lokasi dalam satu tautan — pelanggan tidak perlu bertanya hal dasar lagi.</p>
+                  <p style="margin:0 0 0.75rem">Kedai kopi lokal di Bandung. Menu, jam buka, WhatsApp, dan lokasi dalam satu tautan. Pelanggan tidak perlu bertanya hal dasar lagi.</p>
                   <div class="tu-pills">
                     {['Katalog', 'WhatsApp', 'QR Code'].map((tag) => (
                       <span class="tu-pill-sm">{tag}</span>
@@ -708,7 +714,7 @@ const orgSchema = {
                     <Icon name="check" size={18} strokeWidth={3} />
                   </span>
                   <div style="min-width:0;font-size:15px;line-height:1.625">
-                    <strong id="claimed-title" style="display:block;overflow-wrap:anywhere">Usaha Anda — tandausaha.id/nama-usaha-anda</strong>
+                    <strong id="claimed-title" style="display:block;overflow-wrap:anywhere">Usaha Anda - tandausaha.id/nama-usaha-anda</strong>
                     <span>Langkah berikutnya: lengkapi katalog layanan, jam buka, dan nomor WhatsApp agar pelanggan bisa langsung menghubungi Anda.</span>
                     <br />
                     <a href={`${dash}/daftar`} class="tu-claimed-link">
@@ -734,7 +740,7 @@ const orgSchema = {
               <span class="tu-logo-text tu-logo-text--light">TandaUsaha</span>
             </span>
             <p class="tu-footer-desc">
-              TandaUsaha adalah platform identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia —
+              TandaUsaha adalah platform identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia:
               halaman profil publik, katalog layanan, invoice digital, QR code, dan tautan WhatsApp dalam satu tautan.
             </p>
             <p class="tu-footer-domain">tandausaha.id</p>
@@ -743,7 +749,7 @@ const orgSchema = {
             <h3>Produk</h3>
             <ul>
               <li><a href="/direktori">Direktori usaha</a></li>
-              <li><a href="/harga">Harga</a></li>
+              <li><a href="/blog">Blog &amp; panduan</a></li>
               <li><a href="#fitur">Fitur</a></li>
               <li><a href={`${dash}/masuk`}>Masuk</a></li>
             </ul>
@@ -751,8 +757,8 @@ const orgSchema = {
           <nav aria-label="Legal" class="tu-footer-col">
             <h3>Legal</h3>
             <ul>
-              <li><a href="/privasi">Kebijakan privasi (draf)</a></li>
-              <li><a href="/syarat">Syarat &amp; ketentuan (draf)</a></li>
+              <li><a href="/privasi">Kebijakan privasi</a></li>
+              <li><a href="/syarat">Syarat &amp; ketentuan</a></li>
             </ul>
           </nav>
         </div>
@@ -834,7 +840,7 @@ const orgSchema = {
       claimForm?.addEventListener('submit', (e) => {
         e.preventDefault();
         const name = bizInput?.value.trim() || 'Usaha Anda';
-        if (claimedTitle) claimedTitle.textContent = `${name} — tandausaha.id/${currentSlug()}`;
+        if (claimedTitle) claimedTitle.textContent = `${name} - tandausaha.id/${currentSlug()}`;
         claimedBox?.classList.remove('tu-hidden');
       });
     </script>

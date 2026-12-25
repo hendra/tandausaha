@@ -4,42 +4,28 @@ import Base from '../layouts/Base.astro';
 import { PUBLIC_DASHBOARD_URL } from '../lib/env';
 const dash = PUBLIC_DASHBOARD_URL;
 ---
-<Base title="Harga - TandaUsaha" description="Paket TandaUsaha untuk UMKM. Harga contoh bersifat placeholder dan dapat dikonfigurasi.">
+<Base title="Paket Gratis - TandaUsaha" description="Gunakan TandaUsaha secara gratis untuk profil bisnis, katalog, dan invoice PDF UMKM.">
   <section class="section">
     <div class="container">
-      <p class="eyebrow">Harga</p>
-      <h1 style="font-size:44px">Mulai gratis, naik saat usaha tumbuh.</h1>
-      <p class="lead">Harga di bawah adalah <strong>contoh placeholder</strong> (belum harga komersial final). Pembayaran nyata belum aktif.</p>
-      <div class="pricing-grid">
-        <div class="card">
-          <span class="badge">Gratis</span>
+      <p class="eyebrow">Paket</p>
+      <h1 style="font-size:44px">Gratis untuk memulai usaha online.</h1>
+      <p class="lead">Saat ini seluruh fitur TandaUsaha tersedia pada paket Gratis tanpa biaya berlangganan.</p>
+      <div class="pricing-grid" style="grid-template-columns:minmax(0,420px)">
+        <div class="card" style="border:2px solid var(--brand);box-shadow:0 20px 40px rgba(79,70,229,.12)">
+          <span class="badge badge-green">Gratis</span>
           <div class="price">Rp0</div>
-          <p class="muted">Untuk mulai hadir online.</p>
+          <p class="muted">Untuk mulai hadir online dan kirim invoice dasar.</p>
           <ul class="list-clean">
-            <li>1 workspace</li><li>2 anggota</li><li>10 item katalog</li><li>10 invoice/bulan</li><li>Profil publik + QR</li>
+            <li>3 workspace</li>
+            <li>2 anggota per workspace</li>
+            <li>10 item katalog per workspace</li>
+            <li>10 invoice per bulan</li>
+            <li>PDF invoice aktif</li>
+            <li>Profil publik + QR code</li>
           </ul>
           <a class="btn btn-primary" href={`${dash}/daftar`}>Mulai gratis</a>
         </div>
-        <div class="card" style="border:2px solid var(--brand);box-shadow:0 20px 40px rgba(79,70,229,.12)">
-          <span class="badge badge-green">Contoh</span>
-          <div class="price">Rp99.000<span class="small muted" style="font-weight:500">/bulan</span></div>
-          <p class="muted">Untuk usaha yang mulai aktif.</p>
-          <ul class="list-clean">
-            <li>5 anggota</li><li>50 item katalog</li><li>100 invoice/bulan</li><li>500 pesan WhatsApp keluar/bulan (mock limit)</li><li>Tanpa branding TandaUsaha</li>
-          </ul>
-          <a class="btn btn-secondary" href={`${dash}/daftar`}>Coba paket</a>
-        </div>
-        <div class="card">
-          <span class="badge">Contoh</span>
-          <div class="price">Rp249.000<span class="small muted" style="font-weight:500">/bulan</span></div>
-          <p class="muted">Untuk tim yang butuh kapasitas lebih.</p>
-          <ul class="list-clean">
-            <li>20 anggota</li><li>500 item katalog</li><li>1.000 invoice/bulan</li><li>5.000 pesan WhatsApp keluar/bulan (mock limit)</li><li>Prioritas dukungan (rencana)</li>
-          </ul>
-          <a class="btn btn-secondary" href={`${dash}/daftar`}>Hubungi kami</a>
-        </div>
       </div>
-      <p class="small muted" style="margin-top:18px">Catatan: integrasi WhatsApp Business Platform resmi dan payment gateway dapat menimbulkan biaya pihak ketiga dan memerlukan persetujuan/konfigurasi.</p>
     </div>
   </section>
 </Base>
