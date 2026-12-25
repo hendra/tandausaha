@@ -1,0 +1,166 @@
+---
+export const prerender = true;
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+
+const sections = [
+  { id: 'akun-penggunaan', title: '1. Akun & Penggunaan Layanan' },
+  { id: 'konten-dilarang', title: '2. Konten & Aktivitas yang Dilarang' },
+  { id: 'paket-batas', title: '3. Paket & Batas Penggunaan' },
+  { id: 'verifikasi-usaha', title: '4. Verifikasi Usaha' },
+  { id: 'invoice-digital', title: '5. Invoice Digital' },
+  { id: 'penangguhan', title: '6. Penangguhan & Penghentian' },
+  { id: 'batasan-tanggung-jawab', title: '7. Batasan Tanggung Jawab' },
+  { id: 'perubahan-kontak', title: '8. Perubahan & Kontak' },
+];
+---
+<Base
+  title="Syarat & Ketentuan - TandaUsaha"
+  description="Syarat dan Ketentuan penggunaan layanan platform TandaUsaha."
+>
+  <article class="blog-page">
+    <header class="blog-hero">
+      <div class="container">
+        <div class="blog-hero-inner">
+          <nav class="profile-breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Syarat &amp; Ketentuan</span>
+          </nav>
+
+          <div class="blog-meta">
+            <span class="badge">Dokumen Legal</span>
+            <span class="blog-meta-pill">
+              <Icon name="file-text" size={14} />
+              Berlaku efektif Desember 2026
+            </span>
+          </div>
+
+          <h1 class="blog-hero-title">Syarat &amp; Ketentuan</h1>
+          <p class="blog-hero-lead">
+            Dengan mendaftar, mengakses, atau menggunakan layanan <strong>TandaUsaha</strong>
+            (<code>tandausaha.id</code>), Anda menyetujui ketentuan penggunaan layanan berikut ini.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="blog-shell">
+        <div class="blog-main prose">
+          <div class="blog-quick-answer" role="note" aria-label="Ringkasan ketentuan">
+            <div class="blog-quick-label">
+              <Icon name="file-text" size={15} />
+              <span>Ringkasan Ketentuan</span>
+            </div>
+            <p style="margin:0">
+              Anda bertanggung jawab penuh atas keakuratan data usaha yang dipublikasikan. TandaUsaha
+              menyediakan alat identitas digital, katalog, dan pencatatan invoice (bukan faktur pajak resmi
+              atau perizinan pemerintah).
+            </p>
+          </div>
+
+          <section id="akun-penggunaan" class="blog-section">
+            <h2>1. Akun &amp; Penggunaan Layanan</h2>
+            <p>
+              Anda bertanggung jawab menjaga kerahasiaan kredensial akun Anda serta seluruh aktivitas yang
+              terjadi di dalam workspace yang Anda kelola. Anda wajib memberikan informasi usaha yang akurat,
+              sah, dan tidak menyesatkan.
+            </p>
+          </section>
+
+          <section id="konten-dilarang" class="blog-section">
+            <h2>2. Konten &amp; Aktivitas yang Dilarang</h2>
+            <p>Anda dilarang menggunakan TandaUsaha untuk:</p>
+            <ul>
+              <li>Menyamar sebagai individu, merek, atau badan usaha lain tanpa hak.</li>
+              <li>Menawarkan produk atau layanan ilegal, penipuan, phishing, atau konten yang melanggar hukum di Indonesia.</li>
+              <li>Mengunggah berkas berbahaya atau berupaya mengganggu keamanan dan ketersediaan sistem.</li>
+            </ul>
+          </section>
+
+          <section id="paket-batas" class="blog-section">
+            <h2>3. Paket &amp; Batas Penggunaan</h2>
+            <p>
+              Saat ini layanan TandaUsaha tersedia pada paket <strong>Gratis</strong> dengan batas penggunaan
+              termasuk hingga 3 workspace per akun, 2 anggota per workspace, 10 item katalog per workspace,
+              10 invoice per bulan, serta ekspor PDF invoice. Kami berhak menyesuaikan kapasitas atau
+              memperkenalkan paket berbayar di masa mendatang dengan pemberitahuan terlebih dahulu.
+            </p>
+          </section>
+
+          <section id="verifikasi-usaha" class="blog-section">
+            <h2>4. Verifikasi Usaha</h2>
+            <p>
+              Badge verifikasi pada TandaUsaha menunjukkan bahwa kontak atau dokumen pendukung yang dikirimkan
+              telah ditinjau sesuai prosedur internal TandaUsaha. Verifikasi TandaUsaha bukan merupakan izin
+              usaha resmi pemerintah, bukan pengesahan badan hukum, dan bukan jaminan transaksi.
+            </p>
+          </section>
+
+          <section id="invoice-digital" class="blog-section">
+            <h2>5. Invoice Digital</h2>
+            <p>
+              Fitur invoice pada TandaUsaha berfungsi sebagai alat bantu pencatatan dan penagihan usaha.
+              Invoice yang dihasilkan bukan merupakan faktur pajak resmi (e-Faktur) dan bukan dokumen
+              bermeterai/tanda tangan elektronik tersertifikasi.
+            </p>
+          </section>
+
+          <section id="penangguhan" class="blog-section">
+            <h2>6. Penangguhan &amp; Penghentian</h2>
+            <p>
+              Kami berhak menangguhkan sementara atau menonaktifkan profil bisnis maupun workspace yang
+              terbukti melanggar Syarat &amp; Ketentuan ini, menerima laporan penyalahgunaan yang valid, atau
+              membahayakan pengguna lain.
+            </p>
+          </section>
+
+          <section id="batasan-tanggung-jawab" class="blog-section">
+            <h2>7. Batasan Tanggung Jawab</h2>
+            <p>
+              Layanan disediakan sebagaimana adanya (<em>as is</em>). TandaUsaha tidak bertanggung jawab atas
+              kerugian tidak langsung maupun sengketa transaksi yang terjadi antara pemilik usaha dan
+              pelanggannya.
+            </p>
+          </section>
+
+          <section id="perubahan-kontak" class="blog-section">
+            <h2>8. Perubahan &amp; Kontak</h2>
+            <p>
+              Kami dapat memperbarui Syarat &amp; Ketentuan ini sewaktu-waktu. Penggunaan layanan secara
+              berkelanjutan setelah pembaruan dianggap sebagai persetujuan atas syarat terbaru. Pertanyaan
+              dapat dikirimkan ke <a href="mailto:halo@tandausaha.id">halo@tandausaha.id</a>.
+            </p>
+          </section>
+        </div>
+
+        <aside class="blog-aside" aria-label="Navigasi dokumen">
+          <div class="blog-aside-sticky">
+            <nav class="card blog-toc-card" aria-label="Daftar bagian">
+              <div class="blog-toc-head">Daftar Bagian</div>
+              <ul class="blog-toc-list">
+                {sections.map((sec) => (
+                  <li><a href={`#${sec.id}`}>{sec.title}</a></li>
+                ))}
+              </ul>
+            </nav>
+
+            <div class="card blog-side-cta">
+              <div class="blog-toc-head" style="margin-bottom:8px">Dokumen Legal Lainnya</div>
+              <p class="small muted" style="margin:0 0 14px">
+                Pelajari bagaimana kami menjaga dan mengelola data usaha Anda.
+              </p>
+              <a class="btn btn-secondary btn-sm" style="width:100%" href="/kebijakan-privasi">
+                Baca Kebijakan Privasi
+              </a>
+              <a class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" href="mailto:halo@tandausaha.id">
+                Hubungi: halo@tandausaha.id
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </article>
+</Base>

@@ -1,0 +1,173 @@
+---
+export const prerender = true;
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+
+const sections = [
+  { id: 'data-dikumpulkan', title: '1. Data yang Kami Kumpulkan' },
+  { id: 'tujuan-penggunaan', title: '2. Tujuan Penggunaan Data' },
+  { id: 'visibilitas-akses', title: '3. Visibilitas Publik & Kontrol Akses' },
+  { id: 'keamanan-penyimpanan', title: '4. Penyimpanan & Keamanan Data' },
+  { id: 'retensi-penghapusan', title: '5. Retensi & Penghapusan Data' },
+  { id: 'layanan-pihak-ketiga', title: '6. Layanan Pihak Ketiga' },
+  { id: 'perubahan-kontak', title: '7. Perubahan & Kontak' },
+];
+---
+<Base
+  title="Kebijakan Privasi - TandaUsaha"
+  description="Kebijakan Privasi TandaUsaha mengenai pengumpulan, penggunaan, penyimpanan, dan perlindungan data pengguna serta bisnis."
+>
+  <article class="blog-page">
+    <header class="blog-hero">
+      <div class="container">
+        <div class="blog-hero-inner">
+          <nav class="profile-breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Kebijakan Privasi</span>
+          </nav>
+
+          <div class="blog-meta">
+            <span class="badge">Dokumen Legal</span>
+            <span class="blog-meta-pill">
+              <Icon name="shield-check" size={14} />
+              Berlaku efektif Desember 2026
+            </span>
+          </div>
+
+          <h1 class="blog-hero-title">Kebijakan Privasi</h1>
+          <p class="blog-hero-lead">
+            Penjelasan transparan mengenai bagaimana <strong>TandaUsaha</strong> (<code>tandausaha.id</code>)
+            mengumpulkan, menggunakan, menyimpan, dan melindungi data pribadi serta data usaha Anda.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="blog-shell">
+        <div class="blog-main prose">
+          <div class="blog-quick-answer" role="note" aria-label="Ringkasan privasi">
+            <div class="blog-quick-label">
+              <Icon name="shield-check" size={15} />
+              <span>Komitmen Privasi</span>
+            </div>
+            <p style="margin:0">
+              Data usaha pada <strong>Profil Bisnis</strong> hanya tampil publik jika Anda mempublikasikannya.
+              Data pelanggan, invoice, dan dokumen verifikasi bersifat privat dan dilindungi kontrol akses
+              berbasis peran di dalam workspace Anda.
+            </p>
+          </div>
+
+          <section id="data-dikumpulkan" class="blog-section">
+            <h2>1. Data yang Kami Kumpulkan</h2>
+            <ul>
+              <li>
+                <strong>Data Akun:</strong> nama lengkap, alamat email, kata sandi (dikelola melalui
+                autentikasi terenkripsi), serta informasi sesi login.
+              </li>
+              <li>
+                <strong>Data Workspace &amp; Profil Bisnis:</strong> nama workspace, nama usaha, slug URL,
+                kategori, deskripsi, wilayah/alamat, jam operasional, kontak bisnis (WhatsApp, telepon,
+                email, website, media sosial), logo, foto sampul, galeri, dan item katalog.
+              </li>
+              <li>
+                <strong>Data Operasional:</strong> daftar pelanggan, invoice, catatan pembayaran manual,
+                dan log aktivitas (audit log) di dalam workspace Anda.
+              </li>
+              <li>
+                <strong>Dokumen Verifikasi:</strong> berkas pendukung yang Anda unggah untuk pengajuan
+                verifikasi usaha (disimpan secara privat dengan akses terbatas).
+              </li>
+            </ul>
+          </section>
+
+          <section id="tujuan-penggunaan" class="blog-section">
+            <h2>2. Tujuan Penggunaan Data</h2>
+            <ul>
+              <li>Menyediakan, mengoperasikan, dan memelihara layanan TandaUsaha.</li>
+              <li>Menampilkan halaman profil bisnis publik dan direktori usaha sesuai status publikasi yang Anda pilih.</li>
+              <li>Memproses permintaan verifikasi usaha dan menjaga integritas platform dari penyalahgunaan atau penipuan.</li>
+              <li>Mengirimkan pemberitahuan terkait akun, keamanan, dan dukungan teknis.</li>
+            </ul>
+          </section>
+
+          <section id="visibilitas-akses" class="blog-section">
+            <h2>3. Visibilitas Publik &amp; Kontrol Akses</h2>
+            <p>
+              Informasi yang Anda isi pada <strong>Profil Bisnis</strong>, <strong>Galeri</strong>, dan
+              <strong>Katalog</strong> hanya akan tampil secara publik apabila Anda memilih untuk mempublikasikan
+              profil tersebut. Data pelanggan, invoice, dan dokumen verifikasi bersifat privat dan dibatasi
+              berdasarkan keanggotaan serta peran (owner, admin, member) di dalam workspace. Dokumen verifikasi
+              hanya dapat diakses oleh owner/admin workspace terkait dan tim peninjau TandaUsaha yang berwenang.
+            </p>
+          </section>
+
+          <section id="keamanan-penyimpanan" class="blog-section">
+            <h2>4. Penyimpanan &amp; Keamanan Data</h2>
+            <p>
+              Kami menerapkan kontrol akses berbasis peran di sisi server, validasi input, enkripsi koneksi
+              (HTTPS/TLS), proteksi kontak publik dari bot, serta pemisahan penyimpanan objek publik dan privat.
+              Metadata EXIF/lokasi pada gambar yang diunggah melalui dashboard dihapus di browser sebelum dikirim
+              ke server.
+            </p>
+          </section>
+
+          <section id="retensi-penghapusan" class="blog-section">
+            <h2>5. Retensi &amp; Penghapusan Data</h2>
+            <p>
+              Data akun dan workspace disimpan selama akun Anda aktif. Anda dapat memperbarui informasi profil
+              atau menonaktifkan/menghapus workspace melalui menu pengaturan di dashboard. Permintaan
+              penghapusan akun atau data lebih lanjut dapat diajukan melalui kontak resmi kami.
+            </p>
+          </section>
+
+          <section id="layanan-pihak-ketiga" class="blog-section">
+            <h2>6. Layanan Pihak Ketiga</h2>
+            <p>
+              TandaUsaha menggunakan infrastruktur cloud, autentikasi, dan penyimpanan objek pihak ketiga yang
+              andal untuk menjalankan layanan. Apabila di kemudian hari Anda mengaktifkan integrasi tambahan
+              (seperti WhatsApp Business Platform atau penyedia pembayaran), pemrosesan data terkait juga
+              tunduk pada kebijakan penyedia tersebut.
+            </p>
+          </section>
+
+          <section id="perubahan-kontak" class="blog-section">
+            <h2>7. Perubahan &amp; Kontak</h2>
+            <p>
+              Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu dan akan menampilkan tanggal
+              pembaruan terbaru di halaman ini. Untuk pertanyaan terkait privasi atau permintaan data, silakan
+              hubungi kami melalui email di <a href="mailto:halo@tandausaha.id">halo@tandausaha.id</a>.
+            </p>
+          </section>
+        </div>
+
+        <aside class="blog-aside" aria-label="Navigasi dokumen">
+          <div class="blog-aside-sticky">
+            <nav class="card blog-toc-card" aria-label="Daftar bagian">
+              <div class="blog-toc-head">Daftar Bagian</div>
+              <ul class="blog-toc-list">
+                {sections.map((sec) => (
+                  <li><a href={`#${sec.id}`}>{sec.title}</a></li>
+                ))}
+              </ul>
+            </nav>
+
+            <div class="card blog-side-cta">
+              <div class="blog-toc-head" style="margin-bottom:8px">Dokumen Legal Lainnya</div>
+              <p class="small muted" style="margin:0 0 14px">
+                Pelajari juga ketentuan penggunaan layanan TandaUsaha.
+              </p>
+              <a class="btn btn-secondary btn-sm" style="width:100%" href="/syarat-dan-ketentuan">
+                Baca Syarat &amp; Ketentuan
+              </a>
+              <a class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" href="mailto:halo@tandausaha.id">
+                Hubungi: halo@tandausaha.id
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </article>
+</Base>

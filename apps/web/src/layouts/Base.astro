@@ -31,10 +31,10 @@ const dash = PUBLIC_DASHBOARD_URL;
           <span>TandaUsaha</span>
         </a>
         <nav class="nav-links" aria-label="Navigasi utama">
-          <a href="/direktori">Direktori</a>
-          <a href="/blog">Blog</a>
           <a class="nav-hide-xs" href="/#fitur">Fitur</a>
           <a class="nav-faq" href="/#faq">FAQ</a>
+          <a href="/direktori">Direktori</a>
+          <a href="/blog">Blog</a>
           <a class="btn btn-primary btn-sm" href={`${dash}/daftar`}>Buat profil gratis</a>
         </nav>
       </div>
@@ -67,12 +67,20 @@ const dash = PUBLIC_DASHBOARD_URL;
         </div>
         <div class="footer-col">
           <div class="footer-title">Legal</div>
-          <a href="/privasi">Kebijakan privasi</a>
-          <a href="/syarat">Syarat &amp; ketentuan</a>
+          <a href="/kebijakan-privasi">Kebijakan privasi</a>
+          <a href="/syarat-dan-ketentuan">Syarat &amp; ketentuan</a>
         </div>
       </div>
       <div class="footer-bottom-wrap">
-        <div class="container footer-bottom">© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</div>
+        <div class="container footer-bottom">
+          <span>© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</span>
+          <span>
+            Dikembangkan oleh{' '}
+            <a href="https://inasoft.id" target="_blank" rel="noopener noreferrer">
+              Inasoft Technology Indonesia
+            </a>
+          </span>
+        </div>
       </div>
     </footer>
   </body>

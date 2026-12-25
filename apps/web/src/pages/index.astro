@@ -179,10 +179,10 @@ const orgSchema = {
             <span class="tu-logo-text">TandaUsaha</span>
           </a>
           <nav class="tu-nav" aria-label="Navigasi utama">
-            <a class="tu-nav-link" href="/direktori">Direktori</a>
-            <a class="tu-nav-link" href="/blog">Blog</a>
             <a class="tu-nav-link tu-nav-hide-xs" href="#fitur">Fitur</a>
             <a class="tu-nav-link tu-nav-faq" href="#faq">FAQ</a>
+            <a class="tu-nav-link" href="/direktori">Direktori</a>
+            <a class="tu-nav-link" href="/blog">Blog</a>
             <a href={`${dash}/daftar`} class="tu-nav-cta tu-gradient">Buat profil gratis</a>
           </nav>
         </div>
@@ -757,13 +757,21 @@ const orgSchema = {
           <nav aria-label="Legal" class="tu-footer-col">
             <h3>Legal</h3>
             <ul>
-              <li><a href="/privasi">Kebijakan privasi</a></li>
-              <li><a href="/syarat">Syarat &amp; ketentuan</a></li>
+              <li><a href="/kebijakan-privasi">Kebijakan privasi</a></li>
+              <li><a href="/syarat-dan-ketentuan">Syarat &amp; ketentuan</a></li>
             </ul>
           </nav>
         </div>
         <div class="tu-footer-bottom">
-          <p class="tu-wrap">© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</p>
+          <div class="tu-wrap tu-footer-bottom-inner">
+            <p>© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</p>
+            <p>
+              Dikembangkan oleh{' '}
+              <a href="https://inasoft.id" target="_blank" rel="noopener noreferrer">
+                Inasoft Technology Indonesia
+              </a>
+            </p>
+          </div>
         </div>
       </footer>
     </div>

@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
 import { BLOG_POSTS, type BlogPost } from '../../data/blog';
 import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../../lib/env';
 
@@ -18,6 +19,12 @@ const canonicalUrl = `${site}/blog/${post.slug}`;
 const relatedPosts = post.relatedSlugs
   .map((s) => BLOG_POSTS.find((p) => p.slug === s))
   .filter((p): p is BlogPost => Boolean(p));
+
+const updatedLabel = new Date(post.updatedAt).toLocaleDateString('id-ID', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 
 const articleSchema = {
   '@context': 'https://schema.org',
@@ -82,146 +89,280 @@ const breadcrumbSchema = {
     <script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
   </Fragment>
 
-  <section class="section">
-    <div class="container">
-      <div class="prose blog-article">
-        <nav class="profile-breadcrumb" aria-label="Breadcrumb" style="margin-bottom:14px">
-          <a href="/">Beranda</a>
-          <span aria-hidden="true">/</span>
-          <a href="/blog">Blog</a>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">{post.category}</span>
-        </nav>
+  <div class="blog-progress" aria-hidden="true">
+    <div class="blog-progress-bar" id="blog-progress-bar"></div>
+  </div>
 
-        <div class="blog-meta">
-          <span class="badge">{post.category}</span>
-          <span class="small muted">Tim Editorial TandaUsaha</span>
-          <span class="small muted">·</span>
-          <span class="small muted">
-            Diperbarui {new Date(post.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </span>
-          <span class="small muted">·</span>
-          <span class="small muted">{post.readingMinutes} menit baca</span>
-        </div>
+  <article class="blog-page">
+    <header class="blog-hero">
+      <div class="container">
+        <div class="blog-hero-inner">
+          <nav class="profile-breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <a href="/blog">Blog</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{post.category}</span>
+          </nav>
 
-        <h1 style="margin-top:10px">{post.title}</h1>
-
-        <div class="blog-quick-answer" role="note" aria-label="Ringkasan cepat">
-          <div class="blog-quick-label">Ringkasan Cepat</div>
-          <p style="margin:0">{post.quickAnswer}</p>
-        </div>
-
-        <nav class="blog-toc" aria-label="Daftar isi artikel">
-          <div class="small" style="font-weight:800;margin-bottom:8px">Daftar Isi</div>
-          <ul>
-            {post.sections.map((sec) => (
-              <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
-            ))}
-            {post.faqs.length > 0 && (
-              <li><a href="#faq">Pertanyaan yang Sering Diajukan (FAQ)</a></li>
-            )}
-          </ul>
-        </nav>
-
-        {post.sections.map((sec) => (
-          <section id={sec.id}>
-            <h2>{sec.heading}</h2>
-            {sec.blocks.map((b) => {
-              if (b.type === 'p') return <p>{b.text}</p>;
-              if (b.type === 'h3') return <h3>{b.text}</h3>;
-              if (b.type === 'ul') {
-                return (
-                  <ul>
-                    {b.items.map((it) => <li>{it}</li>)}
-                  </ul>
-                );
-              }
-              if (b.type === 'ol') {
-                return (
-                  <ol>
-                    {b.items.map((it) => <li>{it}</li>)}
-                  </ol>
-                );
-              }
-              if (b.type === 'callout') {
-                return (
-                  <div class="blog-callout">
-                    <div style="font-weight:800;margin-bottom:4px">{b.title}</div>
-                    <p style="margin:0">{b.text}</p>
-                  </div>
-                );
-              }
-              if (b.type === 'table') {
-                return (
-                  <div class="blog-table-wrap">
-                    <table class="blog-table">
-                      <thead>
-                        <tr>
-                          {b.headers.map((h) => <th>{h}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {b.rows.map((row) => (
-                          <tr>
-                            {row.map((cell) => <td>{cell}</td>)}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              }
-              return null;
-            })}
-          </section>
-        ))}
-
-        {post.faqs.length > 0 && (
-          <section id="faq" class="blog-faq">
-            <h2>Pertanyaan yang Sering Diajukan (FAQ)</h2>
-            <div class="blog-faq-list">
-              {post.faqs.map((f) => (
-                <div class="blog-faq-item">
-                  <h3>{f.q}</h3>
-                  <p style="margin:0">{f.a}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <div class="card blog-cta" style="margin-top:34px">
-          <div>
-            <span class="badge badge-green" style="margin-bottom:8px">Paket Gratis Tersedia</span>
-            <h2 style="margin:0 0 6px;font-size:22px">Terapkan Langsung di TandaUsaha</h2>
-            <p class="small muted" style="margin:0">
-              Buat profil bisnis online, tampilkan hingga 10 item katalog, cetak QR code SVG, dan buat
-              invoice PDF gratis tanpa kartu kredit.
-            </p>
+          <div class="blog-meta">
+            <span class="badge">{post.category}</span>
+            <span class="blog-meta-pill">
+              <Icon name="clock" size={14} />
+              {post.readingMinutes} menit baca
+            </span>
+            <span class="small muted">Diperbarui {updatedLabel}</span>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0">
-            <a class="btn btn-primary" href={`${dash}/daftar`}>Mulai gratis</a>
-            <a class="btn btn-secondary" href="/direktori">Jelajahi direktori</a>
+
+          <h1 class="blog-hero-title">{post.title}</h1>
+          <p class="blog-hero-lead">{post.description}</p>
+
+          <div class="blog-author-row">
+            <div class="blog-author">
+              <span class="blog-author-avatar" aria-hidden="true">T</span>
+              <div>
+                <div style="font-weight:700;font-size:14px">Tim Editorial TandaUsaha</div>
+                <div class="small muted">Panduan UMKM &amp; Identitas Digital</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              id="blog-copy-link"
+              data-copy-url={canonicalUrl}
+            >
+              <Icon name="link" size={15} />
+              <span id="blog-copy-label">Salin tautan</span>
+            </button>
           </div>
         </div>
-
-        {relatedPosts.length > 0 && (
-          <section style="margin-top:42px;padding-top:28px;border-top:1px solid var(--line)">
-            <h2 style="margin-top:0">Artikel Terkait</h2>
-            <div class="blog-related-grid">
-              {relatedPosts.map((rp) => (
-                <a class="blog-card" href={`/blog/${rp.slug}`}>
-                  <div class="blog-card-top">
-                    <span class="badge">{rp.category}</span>
-                    <div style="font-weight:800;font-size:15.5px;line-height:1.35;margin-top:8px">{rp.title}</div>
-                  </div>
-                  <div class="small" style="font-weight:700;color:var(--brand);margin-top:10px">Baca →</div>
-                </a>
-              ))}
-            </div>
-          </section>
-        )}
       </div>
+    </header>
+
+    <div class="container">
+      <div class="blog-shell">
+        <div class="blog-main prose" id="blog-main-content">
+          <div class="blog-quick-answer" role="note" aria-label="Ringkasan cepat">
+            <div class="blog-quick-label">
+              <Icon name="badge-check" size={15} />
+              <span>Ringkasan Cepat</span>
+            </div>
+            <p style="margin:0">{post.quickAnswer}</p>
+          </div>
+
+          <nav class="blog-toc blog-toc--mobile" aria-label="Daftar isi artikel">
+            <div class="small" style="font-weight:800;margin-bottom:8px">Daftar Isi</div>
+            <ul>
+              {post.sections.map((sec) => (
+                <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
+              ))}
+              {post.faqs.length > 0 && (
+                <li><a href="#faq">Pertanyaan yang Sering Diajukan (FAQ)</a></li>
+              )}
+            </ul>
+          </nav>
+
+          {post.sections.map((sec) => (
+            <section id={sec.id} class="blog-section">
+              <h2>{sec.heading}</h2>
+              {sec.blocks.map((b) => {
+                if (b.type === 'p') return <p>{b.text}</p>;
+                if (b.type === 'h3') return <h3>{b.text}</h3>;
+                if (b.type === 'ul') {
+                  return (
+                    <ul>
+                      {b.items.map((it) => <li>{it}</li>)}
+                    </ul>
+                  );
+                }
+                if (b.type === 'ol') {
+                  return (
+                    <ol class="blog-steps">
+                      {b.items.map((it) => <li>{it}</li>)}
+                    </ol>
+                  );
+                }
+                if (b.type === 'callout') {
+                  return (
+                    <div class="blog-callout">
+                      <div class="blog-callout-title">{b.title}</div>
+                      <p style="margin:0">{b.text}</p>
+                    </div>
+                  );
+                }
+                if (b.type === 'table') {
+                  return (
+                    <div class="blog-table-wrap">
+                      <table class="blog-table">
+                        <thead>
+                          <tr>
+                            {b.headers.map((h) => <th>{h}</th>)}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {b.rows.map((row) => (
+                            <tr>
+                              {row.map((cell) => <td>{cell}</td>)}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
+                return null;
+              })}
+            </section>
+          ))}
+
+          {post.faqs.length > 0 && (
+            <section id="faq" class="blog-section blog-faq">
+              <h2>Pertanyaan yang Sering Diajukan (FAQ)</h2>
+              <div class="blog-faq-list">
+                {post.faqs.map((f, idx) => (
+                  <details class="blog-faq-item" open={idx === 0}>
+                    <summary class="blog-faq-q">
+                      <span>{f.q}</span>
+                      <Icon name="chevron-down" size={18} class="blog-faq-chevron" />
+                    </summary>
+                    <p class="blog-faq-a">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div class="card blog-cta">
+            <div>
+              <span class="badge badge-green" style="margin-bottom:8px">Gratis Rp0/bulan</span>
+              <h2 style="margin:0 0 6px;font-size:22px">Terapkan Langsung di TandaUsaha</h2>
+              <p class="small muted" style="margin:0;max-width:500px">
+                Buat profil bisnis online, tampilkan 10 item katalog, cetak QR code SVG, dapatkan backlink
+                website, dan kirim 10 invoice PDF/bulan secara gratis.
+              </p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0">
+              <a class="btn btn-primary" href={`${dash}/daftar`}>
+                Mulai gratis
+                <Icon name="arrow-right" size={16} />
+              </a>
+              <a class="btn btn-secondary" href="/direktori">Jelajahi direktori</a>
+            </div>
+          </div>
+        </div>
+
+        <aside class="blog-aside" aria-label="Navigasi dan info artikel">
+          <div class="blog-aside-sticky">
+            <nav class="card blog-toc-card" aria-label="Daftar isi">
+              <div class="blog-toc-head">Daftar Isi</div>
+              <ul class="blog-toc-list">
+                {post.sections.map((sec) => (
+                  <li>
+                    <a href={`#${sec.id}`} data-toc-link={sec.id}>{sec.heading}</a>
+                  </li>
+                ))}
+                {post.faqs.length > 0 && (
+                  <li>
+                    <a href="#faq" data-toc-link="faq">FAQ</a>
+                  </li>
+                )}
+              </ul>
+            </nav>
+
+            <div class="card blog-side-cta">
+              <span class="badge badge-green" style="margin-bottom:10px">Paket Gratis</span>
+              <h3 style="margin:0 0 8px;font-size:18px;line-height:1.3">
+                Satu Tautan untuk Profil, Katalog &amp; Invoice Usaha
+              </h3>
+              <ul class="blog-side-list">
+                <li><Icon name="check" size={15} /><span>3 workspace &amp; 2 anggota</span></li>
+                <li><Icon name="check" size={15} /><span>10 item katalog + galeri foto</span></li>
+                <li><Icon name="check" size={15} /><span>10 invoice PDF/bulan</span></li>
+                <li><Icon name="check" size={15} /><span>Backlink gratis website usaha</span></li>
+              </ul>
+              <a class="btn btn-primary" style="width:100%" href={`${dash}/daftar`}>
+                Buat profil gratis
+                <Icon name="arrow-right" size={16} />
+              </a>
+              <a class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" href="/direktori">
+                Lihat contoh di direktori
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {relatedPosts.length > 0 && (
+        <section class="blog-related-wrap">
+          <div class="blog-related-head">
+            <h2 style="margin:0;font-size:24px">Artikel Terkait Lainnya</h2>
+            <a href="/blog" class="small" style="font-weight:700">Semua artikel →</a>
+          </div>
+          <div class="blog-related-grid">
+            {relatedPosts.map((rp) => (
+              <a class="blog-card" href={`/blog/${rp.slug}`}>
+                <div class="blog-card-top">
+                  <div class="blog-card-meta">
+                    <span class="badge">{rp.category}</span>
+                    <span class="small muted">{rp.readingMinutes} mnt</span>
+                  </div>
+                  <div style="font-weight:800;font-size:16px;line-height:1.35">{rp.title}</div>
+                </div>
+                <div class="small" style="font-weight:700;color:var(--brand)">Baca panduan →</div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
-  </section>
+  </article>
+
+  <script>
+    const progressBar = document.getElementById('blog-progress-bar');
+    const contentEl = document.getElementById('blog-main-content');
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    const sections = tocLinks
+      .map((link) => {
+        const id = link.getAttribute('data-toc-link');
+        return id ? document.getElementById(id) : null;
+      })
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    const updateScrollState = () => {
+      if (progressBar && contentEl) {
+        const rect = contentEl.getBoundingClientRect();
+        const total = Math.max(1, contentEl.offsetHeight - window.innerHeight * 0.5);
+        const passed = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.2));
+        progressBar.style.width = `${Math.round((passed / total) * 100)}%`;
+      }
+      if (sections.length) {
+        let activeId = sections[0].id;
+        for (const sec of sections) {
+          if (sec.getBoundingClientRect().top <= 140) activeId = sec.id;
+        }
+        tocLinks.forEach((link) => {
+          link.classList.toggle('is-active', link.getAttribute('data-toc-link') === activeId);
+        });
+      }
+    };
+
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    updateScrollState();
+
+    const copyBtn = document.getElementById('blog-copy-link');
+    const copyLabel = document.getElementById('blog-copy-label');
+    copyBtn?.addEventListener('click', async () => {
+      const url = copyBtn.getAttribute('data-copy-url') || window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (copyLabel) {
+          const prev = copyLabel.textContent;
+          copyLabel.textContent = 'Tautan tersalin';
+          window.setTimeout(() => {
+            copyLabel.textContent = prev;
+          }, 2000);
+        }
+      } catch {}
+    });
+  </script>
 </Base>

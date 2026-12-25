@@ -1696,11 +1696,29 @@ html {
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.tu-footer-bottom p {
-  margin: 0;
+.tu-footer-bottom-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   padding-top: 1.25rem;
   padding-bottom: 1.25rem;
+}
+
+.tu-footer-bottom p {
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.72);
+}
+
+.tu-footer-bottom a {
+  color: rgba(255, 255, 255, 0.92);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tu-footer-bottom a:hover {
+  color: var(--amber-light);
 }
