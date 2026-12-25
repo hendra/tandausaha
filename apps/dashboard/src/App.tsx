@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   Link,
   Navigate,
@@ -639,8 +640,6 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     () => api(`/api/workspaces/${ws.workspaceId}/business`),
     [ws.workspaceId],
   );
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
   const set = (k: string, v: any) => setData((d: any) => ({ ...d, [k]: v }));
@@ -865,8 +864,6 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!data) return;
-    setErr("");
-    setMsg("");
     const activeSchedule = data.openingHoursSchedule ?? schedule;
     const payload = {
       ...data,
@@ -898,7 +895,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     };
     const check = businessProfileSchema.safeParse(payload);
     if (!check.success) {
-      setErr(check.error.issues[0]?.message ?? "Data profil bisnis tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Data profil bisnis tidak valid.");
       return;
     }
     setBusy(true);
@@ -908,18 +905,16 @@ function BusinessPage({ ws }: { ws: Workspace }) {
         body: JSON.stringify(payload),
       });
       setData(saved);
-      setMsg("Profil bisnis disimpan.");
+      toast.success("Profil bisnis disimpan.");
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setBusy(false);
     }
   };
   const upload = async (kind: "logo" | "cover", file: File) => {
-    setErr("");
-    setMsg("");
     try {
-      const optimized = await optimizeImageFile(file, kind === "logo" ? 512 : 1600);
+      const optimized = await optimizeImageFile(file, kind);
       const fd = new FormData();
       fd.append("file", optimized);
       const saved = await api(`/api/workspaces/${ws.workspaceId}/business/${kind}`, {
@@ -927,9 +922,9 @@ function BusinessPage({ ws }: { ws: Workspace }) {
         body: fd,
       });
       setData(saved);
-      setMsg(`${kind === "logo" ? "Logo" : "Cover"} diperbarui.`);
+      toast.success(`${kind === "logo" ? "Logo" : "Cover"} diperbarui.`);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const togglePublish = async () => {
@@ -941,7 +936,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       );
       setData(saved);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const [inlineQr, setInlineQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
@@ -957,7 +952,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       setInlineQr(res);
       setQr(res);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   useEffect(() => {
@@ -1035,8 +1030,6 @@ function BusinessPage({ ws }: { ws: Workspace }) {
           </a>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
 
       <div className="biz-layout">
         {/* Form column */}
@@ -1069,7 +1062,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   )}
                   <div className="biz-media-meta">
                     <div className="biz-media-title">Logo</div>
-                    <div className="small muted">Ikon usaha</div>
+                    <div className="small muted">Maks 1MB · min 128×128 px</div>
                   </div>
                 </div>
                 <label className="btn btn-secondary btn-sm" style={{ width: "100%", cursor: "pointer" }}>
@@ -1101,7 +1094,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   )}
                   <div className="biz-media-meta">
                     <div className="biz-media-title">Cover</div>
-                    <div className="small muted">Foto sampul</div>
+                    <div className="small muted">Maks 1MB · min 600×200 px (lanskap)</div>
                   </div>
                 </div>
                 <label className="btn btn-secondary btn-sm" style={{ width: "100%", cursor: "pointer" }}>
@@ -1807,12 +1800,8 @@ function CatalogPage({ ws }: { ws: Workspace }) {
     priceMinor: "",
     isActive: true,
   });
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
-    setMsg("");
     const payload = {
       name: form.name,
       description: form.description,
@@ -1821,7 +1810,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
     };
     const check = catalogItemSchema.safeParse(payload);
     if (!check.success) {
-      setErr(check.error.issues[0]?.message ?? "Data item katalog tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Data item katalog tidak valid.");
       return;
     }
     try {
@@ -1830,10 +1819,10 @@ function CatalogPage({ ws }: { ws: Workspace }) {
         body: JSON.stringify(payload),
       });
       setForm({ name: "", description: "", priceMinor: "", isActive: true });
-      setMsg("Item ditambahkan.");
+      toast.success("Item ditambahkan.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const remove = async (id: string) => {
@@ -1842,9 +1831,8 @@ function CatalogPage({ ws }: { ws: Workspace }) {
     await reload();
   };
   const uploadImage = async (id: string, file: File) => {
-    setErr("");
     try {
-      const optimized = await optimizeImageFile(file, 1200);
+      const optimized = await optimizeImageFile(file, "catalog");
       const fd = new FormData();
       fd.append("file", optimized);
       await api(`/api/workspaces/${ws.workspaceId}/catalog/${id}/image`, {
@@ -1853,7 +1841,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
       });
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   return (
@@ -1864,8 +1852,6 @@ function CatalogPage({ ws }: { ws: Workspace }) {
           <p>Produk dan layanan yang tampil di halaman publik.</p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="grid grid-2">
         <div className="card card-pad">
           <h3 className="card-title">Tambah item</h3>
@@ -1974,6 +1960,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
                           style={{ display: "none" }}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
+                            e.target.value = "";
                             if (f) void uploadImage(item.id, f);
                           }}
                         />
@@ -2003,13 +1990,11 @@ function CustomersPage({ ws }: { ws: Workspace }) {
     [ws.workspaceId],
   );
   const [form, setForm] = useState({ name: "", email: "", phone: "", address: "", notes: "" });
-  const [err, setErr] = useState("");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
     const check = customerSchema.safeParse(form);
     if (!check.success) {
-      setErr(check.error.issues[0]?.message ?? "Data pelanggan tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Data pelanggan tidak valid.");
       return;
     }
     try {
@@ -2020,7 +2005,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
       setForm({ name: "", email: "", phone: "", address: "", notes: "" });
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const remove = async (id: string) => {
@@ -2036,7 +2021,6 @@ function CustomersPage({ ws }: { ws: Workspace }) {
           <p>Data pelanggan untuk invoice dan komunikasi.</p>
         </div>
       </div>
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="grid grid-2">
         <div className="card card-pad">
           <h3 className="card-title">Tambah pelanggan</h3>
@@ -2157,8 +2141,6 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
   const [selected, setSelected] = useState<any | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [err, setErr] = useState("");
-  const [msg, setMsg] = useState("");
   const [form, setForm] = useState<any>({
     customerId: "",
     customerName: "",
@@ -2225,8 +2207,6 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
-    setMsg("");
     const payload = {
       ...form,
       customerId: form.customerId || null,
@@ -2240,7 +2220,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
     };
     const check = invoiceSchema.safeParse(payload);
     if (!check.success) {
-      setErr(check.error.issues[0]?.message ?? "Data invoice tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Data invoice tidak valid.");
       return;
     }
     try {
@@ -2256,29 +2236,27 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
         });
       setShowForm(false);
       setSelected(null);
-      setMsg("Invoice disimpan.");
+      toast.success("Invoice disimpan.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
 
   const act = async (id: string, action: string, body?: any) => {
-    setErr("");
-    setMsg("");
     try {
       await api(`/api/workspaces/${ws.workspaceId}/invoices/${id}/${action}`, {
         method: "POST",
         body: body ? JSON.stringify(body) : undefined,
       });
-      setMsg("Aksi berhasil.");
+      toast.success("Aksi berhasil.");
       await reload();
       if (selected?.id === id) {
         const detail = await api<any>(`/api/workspaces/${ws.workspaceId}/invoices/${id}`);
         setSelected(detail);
       }
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const view = async (id: string) => {
@@ -2286,7 +2264,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
       setSelected(await api(`/api/workspaces/${ws.workspaceId}/invoices/${id}`));
       setShowForm(false);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const createLink = async (id: string) => {
@@ -2294,9 +2272,9 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
       const r = await api<any>(`/api/workspaces/${ws.workspaceId}/invoices/${id}/public-link`, {
         method: "POST",
       });
-      setMsg(`Tautan pelanggan: ${r.url}`);
+      toast.success(`Tautan pelanggan: ${r.url}`);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const recordPayment = async (id: string) => {
@@ -2312,12 +2290,12 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
           note: "",
         }),
       });
-      setMsg("Pembayaran dicatat.");
+      toast.success("Pembayaran dicatat.");
       await reload();
       if (selected?.id === id)
         setSelected(await api(`/api/workspaces/${ws.workspaceId}/invoices/${id}`));
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
 
@@ -2332,12 +2310,6 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
           Buat invoice
         </button>
       </div>
-      {msg && (
-        <div className="alert alert-success" style={{ whiteSpace: "pre-wrap" }}>
-          {msg}
-        </div>
-      )}
-      {err && <div className="alert alert-error">{err}</div>}
 
       {showForm && (
         <div className="card card-pad">
@@ -2565,7 +2537,6 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                 disabled={pdfBusy}
                 onClick={async () => {
                   setPdfBusy(true);
-                  setErr("");
                   try {
                     const { renderInvoicePdfInBrowser } = await import("./lib/invoice-pdf");
                     const bytes = await renderInvoicePdfInBrowser({
@@ -2585,7 +2556,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                     }
                     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
                   } catch (e) {
-                    setErr(getError(e));
+                    toast.error(getError(e));
                   } finally {
                     setPdfBusy(false);
                   }
@@ -2727,15 +2698,11 @@ function VerificationPage({ ws }: { ws: Workspace }) {
     notes: "",
     declarationAccepted: false,
   });
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
-    setMsg("");
     const check = verificationRequestSchema.safeParse(form);
     if (!check.success) {
-      setErr(check.error.issues[0]?.message ?? "Data verifikasi tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Data verifikasi tidak valid.");
       return;
     }
     try {
@@ -2743,10 +2710,10 @@ function VerificationPage({ ws }: { ws: Workspace }) {
         method: "POST",
         body: JSON.stringify(form),
       });
-      setMsg("Permintaan verifikasi dikirim. Tim TandaUsaha akan meninjau.");
+      toast.success("Permintaan verifikasi dikirim. Tim TandaUsaha akan meninjau.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const uploadDoc = async (requestId: string, file: File) => {
@@ -2757,10 +2724,10 @@ function VerificationPage({ ws }: { ws: Workspace }) {
         method: "POST",
         body: fd,
       });
-      setMsg("Dokumen diunggah.");
+      toast.success("Dokumen diunggah.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const latest = (data ?? [])[0];
@@ -2774,8 +2741,6 @@ function VerificationPage({ ws }: { ws: Workspace }) {
           </p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-info">
         <div style={{ fontWeight: 800, marginBottom: 6 }}>Transparansi status verifikasi</div>
         <div style={{ fontWeight: 500, marginBottom: 8 }}>
@@ -2986,8 +2951,6 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
   const [selected, setSelected] = useState<any | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [text, setText] = useState("");
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const [newConv, setNewConv] = useState({ customerName: "", customerPhone: "" });
 
   const loadMessages = async (conv: any) => {
@@ -3007,15 +2970,14 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
           businessAccountName: ws.workspaceName,
         }),
       });
-      setMsg("Pengaturan integrasi disimpan.");
+      toast.success("Pengaturan integrasi disimpan.");
       await integ.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const createConv = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
     try {
       const c = await api<any>(`/api/workspaces/${ws.workspaceId}/whatsapp/conversations`, {
         method: "POST",
@@ -3025,13 +2987,12 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
       await convs.reload();
       await loadMessages(c);
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
-    setErr("");
     try {
       await api(
         `/api/workspaces/${ws.workspaceId}/whatsapp/conversations/${selected.id}/messages`,
@@ -3041,7 +3002,7 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
       await loadMessages(selected);
       await convs.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
 
@@ -3053,8 +3014,6 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
           <p>Inbox mock lokal dan batas integrasi WhatsApp Business Platform.</p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-info">
         <div style={{ fontWeight: 800, marginBottom: 6 }}>Mode pengembangan: Mock lokal</div>
         <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
@@ -3207,8 +3166,6 @@ function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
   );
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "member">("member");
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   const canManage = ws.role === "owner" || ws.role === "admin";
@@ -3216,8 +3173,6 @@ function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
 
   const addMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
-    setMsg("");
     setBusy(true);
     try {
       await api(`/api/workspaces/${ws.workspaceId}/members`, {
@@ -3226,41 +3181,37 @@ function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
       });
       setEmail("");
       setRole("member");
-      setMsg("Anggota berhasil ditambahkan/diperbarui.");
+      toast.success("Anggota berhasil ditambahkan/diperbarui.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setBusy(false);
     }
   };
 
   const changeRole = async (userId: string, nextRole: string) => {
-    setErr("");
-    setMsg("");
     try {
       await api(`/api/workspaces/${ws.workspaceId}/members/${userId}`, {
         method: "PATCH",
         body: JSON.stringify({ role: nextRole }),
       });
-      setMsg("Peran anggota diperbarui.");
+      toast.success("Peran anggota diperbarui.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
 
   const removeMember = async (userId: string, label: string) => {
-    setErr("");
-    setMsg("");
     const ok = window.confirm(`Hapus ${label} dari workspace ini?`);
     if (!ok) return;
     try {
       await api(`/api/workspaces/${ws.workspaceId}/members/${userId}`, { method: "DELETE" });
-      setMsg("Anggota dihapus dari workspace.");
+      toast.success("Anggota dihapus dari workspace.");
       await reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
 
@@ -3274,8 +3225,6 @@ function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
           <p>Kelola anggota workspace dan hak akses berdasarkan peran.</p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
 
       <div className="grid grid-2">
         <div className="card card-pad">
@@ -3414,33 +3363,27 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
     () => api(`/api/workspaces/${ws.workspaceId}/billing/plans`),
     [ws.workspaceId],
   );
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const changePlan = async (planId: string) => {
-    setErr("");
-    setMsg("");
     try {
       const r = await api<any>(`/api/workspaces/${ws.workspaceId}/billing/checkout`, {
         method: "POST",
         body: JSON.stringify({ planId }),
       });
-      setMsg(r.message || "Paket diperbarui.");
+      toast.success(r.message || "Paket diperbarui.");
       await reload();
       await reloadMe();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const cancel = async () => {
-    setErr("");
-    setMsg("");
     try {
       await api(`/api/workspaces/${ws.workspaceId}/billing/cancel`, { method: "POST" });
-      setMsg("Paket dikembalikan ke Gratis.");
+      toast.success("Paket dikembalikan ke Gratis.");
       await reload();
       await reloadMe();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   return (
@@ -3454,8 +3397,6 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
           </p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-warn">
         <div style={{ fontWeight: 800, marginBottom: 6 }}>Pembayaran nyata belum aktif</div>
         <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
@@ -3561,21 +3502,14 @@ function MyProfilePage({
   reloadMe: () => Promise<void>;
 }) {
   const [name, setName] = useState(me.user.name || "");
-  const [profileMsg, setProfileMsg] = useState("");
-  const [profileErr, setProfileErr] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passMsg, setPassMsg] = useState("");
-  const [passErr, setPassErr] = useState("");
   const [passBusy, setPassBusy] = useState(false);
   const [wsName, setWsName] = useState(ws.workspaceName || "");
   const [wsRenameBusy, setWsRenameBusy] = useState(false);
-  const [wsRenameMsg, setWsRenameMsg] = useState("");
-  const [wsRenameErr, setWsRenameErr] = useState("");
   const [wsDeleteBusy, setWsDeleteBusy] = useState(false);
-  const [wsDeleteErr, setWsDeleteErr] = useState("");
   const canRenameWorkspace = ws.role === "owner" || ws.role === "admin";
   const canDeleteWorkspace = me.workspaces.length > 1 && ws.role === "owner";
 
@@ -3587,18 +3521,12 @@ function MyProfilePage({
     setWsName(ws.workspaceName || "");
   }, [ws.workspaceId, ws.workspaceName]);
 
-  useEffect(() => {
-    setWsRenameMsg("");
-    setWsRenameErr("");
-  }, [ws.workspaceId]);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfileErr("");
-    setProfileMsg("");
     const check = updateMyProfileSchema.safeParse({ name });
     if (!check.success) {
-      setProfileErr(check.error.issues[0]?.message ?? "Nama tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Nama tidak valid.");
       return;
     }
     setProfileBusy(true);
@@ -3612,9 +3540,9 @@ function MyProfilePage({
         body: JSON.stringify({ name: check.data.name }),
       });
       await reloadMe();
-      setProfileMsg("Data profil Anda berhasil diperbarui.");
+      toast.success("Data profil Anda berhasil diperbarui.");
     } catch (e) {
-      setProfileErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setProfileBusy(false);
     }
@@ -3622,19 +3550,17 @@ function MyProfilePage({
 
   const savePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPassErr("");
-    setPassMsg("");
     const check = passwordSchema.safeParse(newPassword);
     if (!check.success) {
-      setPassErr(check.error.issues[0]?.message ?? "Kata sandi tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Kata sandi tidak valid.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPassErr("Konfirmasi kata sandi tidak cocok.");
+      toast.error("Konfirmasi kata sandi tidak cocok.");
       return;
     }
     if (!supabase) {
-      setPassErr("Pengubahan kata sandi memerlukan konfigurasi Supabase Auth.");
+      toast.error("Pengubahan kata sandi memerlukan konfigurasi Supabase Auth.");
       return;
     }
     setPassBusy(true);
@@ -3643,9 +3569,9 @@ function MyProfilePage({
       if (error) throw error;
       setNewPassword("");
       setConfirmPassword("");
-      setPassMsg("Kata sandi berhasil diperbarui.");
+      toast.success("Kata sandi berhasil diperbarui.");
     } catch (e) {
-      setPassErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setPassBusy(false);
     }
@@ -3653,12 +3579,10 @@ function MyProfilePage({
 
   const renameWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
-    setWsRenameErr("");
-    setWsRenameMsg("");
     if (!canRenameWorkspace) return;
     const check = updateWorkspaceSchema.safeParse({ name: wsName });
     if (!check.success) {
-      setWsRenameErr(check.error.issues[0]?.message ?? "Nama workspace tidak valid.");
+      toast.error(check.error.issues[0]?.message ?? "Nama workspace tidak valid.");
       return;
     }
     setWsRenameBusy(true);
@@ -3668,16 +3592,15 @@ function MyProfilePage({
         body: JSON.stringify({ name: check.data.name }),
       });
       await reloadMe();
-      setWsRenameMsg("Nama workspace berhasil diperbarui.");
+      toast.success("Nama workspace berhasil diperbarui.");
     } catch (e) {
-      setWsRenameErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setWsRenameBusy(false);
     }
   };
 
   const deleteWorkspace = async () => {
-    setWsDeleteErr("");
     if (!canDeleteWorkspace) return;
     const label = ws.workspaceName || "workspace ini";
     const ok = window.confirm(
@@ -3686,7 +3609,7 @@ function MyProfilePage({
     if (!ok) return;
     const typed = window.prompt(`Ketik nama workspace untuk konfirmasi penghapusan:\n${label}`);
     if (typed !== label) {
-      setWsDeleteErr("Nama workspace tidak cocok. Penghapusan dibatalkan.");
+      toast.error("Nama workspace tidak cocok. Penghapusan dibatalkan.");
       return;
     }
     setWsDeleteBusy(true);
@@ -3694,7 +3617,7 @@ function MyProfilePage({
       await api(`/api/workspaces/${ws.workspaceId}`, { method: "DELETE" });
       await reloadMe();
     } catch (e) {
-      setWsDeleteErr(getError(e));
+      toast.error(getError(e));
     } finally {
       setWsDeleteBusy(false);
     }
@@ -3713,8 +3636,6 @@ function MyProfilePage({
         <div className="card card-pad">
           <h3 className="card-title">Data pengguna</h3>
           <p className="card-sub">Perbarui nama tampilan akun TandaUsaha Anda.</p>
-          {profileMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{profileMsg}</div>}
-          {profileErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{profileErr}</div>}
           <form onSubmit={saveProfile} className="stack" style={{ gap: 14 }}>
             <Field label="Nama lengkap">
               <input
@@ -3742,8 +3663,6 @@ function MyProfilePage({
         <div className="card card-pad">
           <h3 className="card-title">Ubah kata sandi</h3>
           <p className="card-sub">Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.</p>
-          {passMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{passMsg}</div>}
-          {passErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{passErr}</div>}
           <form onSubmit={savePassword} className="stack" style={{ gap: 14 }}>
             <Field label="Kata sandi baru">
               <input
@@ -3781,8 +3700,6 @@ function MyProfilePage({
         <p className="card-sub">
           Workspace aktif: <strong>{ws.workspaceName}</strong> ({ws.role})
         </p>
-        {wsRenameMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{wsRenameMsg}</div>}
-        {wsRenameErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{wsRenameErr}</div>}
         <form onSubmit={renameWorkspace} className="stack" style={{ gap: 14, marginBottom: 20 }}>
           <Field label="Nama workspace">
             <input
@@ -3810,7 +3727,6 @@ function MyProfilePage({
           </div>
         </form>
         <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "0 0 16px" }} />
-        {wsDeleteErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{wsDeleteErr}</div>}
         {!canDeleteWorkspace && (
           <div className="alert alert-info" style={{ marginBottom: 12 }}>
             {me.workspaces.length <= 1
@@ -3842,8 +3758,6 @@ function AdminPage() {
   const businesses = useAsync<any[]>(() => api("/api/admin/businesses"), []);
   const verifications = useAsync<any[]>(() => api("/api/admin/verification-requests"), []);
   const reports = useAsync<any[]>(() => api("/api/admin/reports"), []);
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const review = async (id: string, action: string) => {
     const note = prompt("Catatan review:") ?? "";
     try {
@@ -3851,11 +3765,11 @@ function AdminPage() {
         method: "POST",
         body: JSON.stringify({ action, note }),
       });
-      setMsg("Review disimpan.");
+      toast.success("Review disimpan.");
       await verifications.reload();
       await businesses.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const suspend = async (workspaceId: string) => {
@@ -3867,7 +3781,7 @@ function AdminPage() {
       });
       await businesses.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const restore = async (workspaceId: string) => {
@@ -3875,7 +3789,7 @@ function AdminPage() {
       await api(`/api/admin/workspaces/${workspaceId}/restore`, { method: "POST" });
       await businesses.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   const resolveReport = async (id: string, status: string) => {
@@ -3887,7 +3801,7 @@ function AdminPage() {
       });
       await reports.reload();
     } catch (e) {
-      setErr(getError(e));
+      toast.error(getError(e));
     }
   };
   return (
@@ -3898,8 +3812,6 @@ function AdminPage() {
           <p>Review verifikasi, laporan, dan status workspace.</p>
         </div>
       </div>
-      {msg && <div className="alert alert-success">{msg}</div>}
-      {err && <div className="alert alert-error">{err}</div>}
       <div className="grid grid-4">
         {[
           ["Pengguna", stats.data?.users],
@@ -3957,7 +3869,7 @@ function AdminPage() {
                                 d.originalName,
                               );
                             } catch (e) {
-                              setMsg(getError(e));
+                              toast.error(getError(e));
                             }
                           }}
                         >

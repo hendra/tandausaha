@@ -1,13 +1,13 @@
 import type { APIRoute } from "astro";
-import { PUBLIC_API_URL, PUBLIC_APP_URL } from "../lib/env";
+import { PUBLIC_APP_URL } from "../lib/env";
+import { fetchApi } from "../lib/api";
 
 export const GET: APIRoute = async () => {
   const site = PUBLIC_APP_URL;
-  const apiBase = PUBLIC_API_URL;
   const staticPaths = ["/", "/direktori", "/harga", "/privasi", "/syarat"];
   let businesses: { slug: string; updatedAt: string }[] = [];
   try {
-    const res = await fetch(`${apiBase}/api/public/sitemap-businesses`);
+    const res = await fetchApi("/api/public/sitemap-businesses");
     const json = await res.json();
     if (json.ok) businesses = json.data;
   } catch {}

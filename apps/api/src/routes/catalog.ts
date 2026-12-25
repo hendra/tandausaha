@@ -74,7 +74,7 @@ catalogRoutes.post("/:itemId/image", requireWorkspaceMember(["owner", "admin"]),
   const file = body["file"];
   if (!(file instanceof File) || !isAllowedImage(file))
     return c.json(
-      { ok: false, error: { message: "Gambar tidak valid (jpg/png/webp/gif, maks 5MB)." } },
+      { ok: false, error: { message: "Gambar tidak valid (jpg/png/webp/gif, maks 1MB)." } },
       400,
     );
   const stored = await saveUpload(file, `workspaces/${m.workspaceId}/catalog`, { isPublic: true });

@@ -37,8 +37,8 @@ export function sanitizeStorageKey(key: string): string {
   return parts.join("/");
 }
 
-export function isAllowedImage(file: File): boolean {
-  return ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024;
+export function isAllowedImage(file: File, maxBytes = 1 * 1024 * 1024): boolean {
+  return ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) && file.size > 0 && file.size <= maxBytes;
 }
 export function isAllowedDocument(file: File): boolean {
   return ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size > 0 && file.size <= 10 * 1024 * 1024;

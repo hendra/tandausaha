@@ -133,7 +133,7 @@ businessRoutes.post("/logo", requireWorkspaceMember(["owner", "admin"]), async (
     return c.json({ ok: false, error: { message: "File logo diperlukan." } }, 400);
   if (!isAllowedImage(file))
     return c.json(
-      { ok: false, error: { message: "Logo harus gambar (jpg/png/webp/gif), maks 5MB." } },
+      { ok: false, error: { message: "Logo harus gambar (jpg/png/webp/gif), maks 1MB." } },
       400,
     );
   const stored = await saveUpload(file, `workspaces/${m.workspaceId}/logo`, { isPublic: true });
@@ -152,7 +152,7 @@ businessRoutes.post("/cover", requireWorkspaceMember(["owner", "admin"]), async 
     return c.json({ ok: false, error: { message: "File cover diperlukan." } }, 400);
   if (!isAllowedImage(file))
     return c.json(
-      { ok: false, error: { message: "Cover harus gambar (jpg/png/webp/gif), maks 5MB." } },
+      { ok: false, error: { message: "Cover harus gambar (jpg/png/webp/gif), maks 1MB." } },
       400,
     );
   const stored = await saveUpload(file, `workspaces/${m.workspaceId}/cover`, { isPublic: true });

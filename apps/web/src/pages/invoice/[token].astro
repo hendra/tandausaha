@@ -1,12 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { formatIDR } from '@tandausaha/shared';
-import { PUBLIC_API_URL } from '../../lib/env';
+import { fetchApi } from '../../lib/api';
 const { token } = Astro.params;
-const apiBase = PUBLIC_API_URL;
 let inv: any = null;
 try {
-  const res = await fetch(`${apiBase}/api/public/invoice/${encodeURIComponent(token ?? '')}`);
+  const res = await fetchApi(`/api/public/invoice/${encodeURIComponent(token ?? '')}`);
   const json = await res.json();
   if (json.ok) inv = json.data;
 } catch {}

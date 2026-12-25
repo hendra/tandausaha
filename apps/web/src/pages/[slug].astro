@@ -4,6 +4,7 @@ import Icon from '../components/Icon.astro';
 import type { IconName } from '../lib/icons';
 import { buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
 import { PUBLIC_API_URL, PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
+import { fetchApi } from '../lib/api';
 const { slug } = Astro.params;
 const apiBase = PUBLIC_API_URL;
 const appBase = PUBLIC_APP_URL;
@@ -11,7 +12,7 @@ const dash = PUBLIC_DASHBOARD_URL;
 let business: any = null;
 let notFound = false;
 try {
-  const res = await fetch(`${apiBase}/api/public/business/${encodeURIComponent(slug ?? '')}`);
+  const res = await fetchApi(`/api/public/business/${encodeURIComponent(slug ?? '')}`);
   const json = await res.json();
   if (json.ok) business = json.data; else notFound = true;
 } catch { notFound = true; }

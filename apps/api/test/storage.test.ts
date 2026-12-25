@@ -16,7 +16,7 @@ describe("storage interface (local/test adapters)", () => {
     const img = new File([new Uint8Array([1,2,3])], "a.png", { type: "image/png" });
     const pdf = new File([new Uint8Array([1,2,3])], "a.pdf", { type: "application/pdf" });
     const exe = new File([new Uint8Array([1,2,3])], "a.exe", { type: "application/octet-stream" });
-    const big = new File([new Uint8Array(6 * 1024 * 1024)], "big.png", { type: "image/png" });
+    const big = new File([new Uint8Array(2 * 1024 * 1024)], "big.png", { type: "image/png" });
     expect(isAllowedImage(img)).toBe(true);
     expect(isAllowedImage(pdf)).toBe(false);
     expect(isAllowedImage(exe)).toBe(false);

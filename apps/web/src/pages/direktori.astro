@@ -1,8 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { BUSINESS_CATEGORIES } from '@tandausaha/shared';
-import { PUBLIC_API_URL } from '../lib/env';
-const apiBase = PUBLIC_API_URL;
+import { fetchApi } from '../lib/api';
 const q = Astro.url.searchParams.get('q') ?? '';
 const category = Astro.url.searchParams.get('category') ?? '';
 const location = Astro.url.searchParams.get('location') ?? '';
@@ -11,7 +10,7 @@ const hasFilter = Boolean(q.trim() || category.trim() || location.trim());
 const params = new URLSearchParams({ q, category, location, page, limit: '12' });
 let data: any = { items: [], total: 0, totalPages: 1, page: 1 };
 try {
-  const res = await fetch(`${apiBase}/api/public/directory?${params.toString()}`);
+  const res = await fetchApi(`/api/public/directory?${params.toString()}`);
   const json = await res.json();
   if (json.ok) {
     data = json.data;
