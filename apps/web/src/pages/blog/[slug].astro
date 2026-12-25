@@ -102,15 +102,17 @@ const breadcrumbSchema = {
             <span aria-hidden="true">/</span>
             <a href="/blog">Blog</a>
             <span aria-hidden="true">/</span>
-            <span aria-current="page">{post.category}</span>
+            <span class="blog-breadcrumb-current" aria-current="page">{post.title}</span>
           </nav>
 
           <div class="blog-meta">
             <span class="badge">{post.category}</span>
+            <span class="small muted" aria-hidden="true">·</span>
             <span class="blog-meta-pill">
               <Icon name="clock" size={14} />
               {post.readingMinutes} menit baca
             </span>
+            <span class="small muted" aria-hidden="true">·</span>
             <span class="small muted">Diperbarui {updatedLabel}</span>
           </div>
 
