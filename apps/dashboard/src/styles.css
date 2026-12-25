@@ -202,6 +202,30 @@ img {
   color: var(--ink);
   background: #fff;
 }
+.ws-add {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.ws-add:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.ws-add:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .nav-group {
   position: relative;
   font-size: 11px;
@@ -302,6 +326,33 @@ img {
   }
   .mobile-bar-ws option {
     color: var(--ink);
+  }
+  .mobile-ws-add {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-ws-add:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .mobile-ws-add:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .mobile-ws-add:focus-visible {
+    outline: 2px solid var(--amber-light);
+    outline-offset: 2px;
   }
   .mobile-nav {
     display: flex;

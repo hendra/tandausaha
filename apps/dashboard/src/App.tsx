@@ -36,6 +36,7 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from "./components/AuthPages";
+import { CreateWorkspaceModal } from "./components/CreateWorkspaceModal";
 import { DashIcon, type DashIconName } from "./components/DashIcon";
 
 type User = {
@@ -145,7 +146,7 @@ export function App() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const loadMe = async () => {
+  const loadMe = async (preferredWorkspaceId?: string) => {
     try {
       // If we have a Supabase session but no local workspace yet, bootstrap.
       if (supabase) {
@@ -158,7 +159,8 @@ export function App() {
       }
       const data = await api<Me>("/api/auth/me");
       setMe(data);
-      const ws = data.workspaces.find((w) => w.workspaceId === workspaceId) ?? data.workspaces[0];
+      const targetId = preferredWorkspaceId ?? workspaceId;
+      const ws = data.workspaces.find((w) => w.workspaceId === targetId) ?? data.workspaces[0];
       if (ws) {
         setWorkspaceId(ws.workspaceId);
         localStorage.setItem("tu_ws", ws.workspaceId);
@@ -221,6 +223,12 @@ export function App() {
               }}
               onLogout={logout}
               reloadMe={loadMe}
+              onWorkspaceCreated={async (id) => {
+                setWorkspaceId(id);
+                localStorage.setItem("tu_ws", id);
+                await loadMe(id);
+                navigate("/profil-bisnis");
+              }}
             />
           ) : (
             <Navigate to="/masuk" state={{ from: location.pathname }} />
@@ -237,13 +245,16 @@ function DashboardShell({
   setWorkspaceId,
   onLogout,
   reloadMe,
+  onWorkspaceCreated,
 }: {
   me: Me;
   ws: Workspace;
   setWorkspaceId: (id: string) => void;
   onLogout: () => void;
   reloadMe: () => Promise<void>;
+  onWorkspaceCreated: (workspaceId: string) => Promise<void>;
 }) {
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const nav: { to: string; label: string; icon: DashIconName }[] = [
     { to: "/", label: "Ringkasan", icon: "overview" },
     { to: "/profil-bisnis", label: "Profil bisnis", icon: "store" },
@@ -290,6 +301,13 @@ function DashboardShell({
               </option>
             ))}
           </select>
+          <button
+            className="ws-add"
+            type="button"
+            onClick={() => setCreateWorkspaceOpen(true)}
+          >
+            + Tambah workspace
+          </button>
         </div>
         <div className="nav-group">Menu</div>
         {nav.map((n) => (
@@ -364,6 +382,14 @@ function DashboardShell({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className="mobile-ws-add"
+            aria-label="Tambah workspace"
+            onClick={() => setCreateWorkspaceOpen(true)}
+          >
+            +
+          </button>
         </div>
         <nav className="mobile-nav no-scrollbar" aria-label="Menu utama">
           {nav.map((n) => (
@@ -431,6 +457,11 @@ function DashboardShell({
           </Routes>
         </div>
       </div>
+      <CreateWorkspaceModal
+        open={createWorkspaceOpen}
+        onClose={() => setCreateWorkspaceOpen(false)}
+        onCreated={onWorkspaceCreated}
+      />
     </div>
   );
 }
