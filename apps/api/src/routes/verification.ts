@@ -55,13 +55,14 @@ verificationRoutes.post("/", requireWorkspaceMember(["owner", "admin"]), async (
     );
   const bp = await query(`SELECT id FROM business_profiles WHERE workspace_id=$1`, [m.workspaceId]);
   const res = await query(
-    `INSERT INTO verification_requests (workspace_id, business_profile_id, status, business_legal_name, business_type, contact_name, contact_email, contact_phone, address, website_or_social, notes, declaration_accepted_at, submitted_by)
-     VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,now(),$11) RETURNING *`,
+    `INSERT INTO verification_requests (workspace_id, business_profile_id, status, business_legal_name, business_type, nib, contact_name, contact_email, contact_phone, address, website_or_social, notes, declaration_accepted_at, submitted_by)
+     VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12) RETURNING *`,
     [
       m.workspaceId,
       bp.rows[0]?.id ?? null,
       d.businessLegalName,
       d.businessType,
+      d.nib ?? "",
       d.contactName,
       d.contactEmail,
       d.contactPhone,
@@ -172,6 +173,7 @@ function mapReq(row: any, docs: any[]) {
     status: row.status,
     businessLegalName: row.business_legal_name,
     businessType: row.business_type,
+    nib: row.nib ?? "",
     contactName: row.contact_name,
     contactEmail: row.contact_email,
     contactPhone: row.contact_phone,

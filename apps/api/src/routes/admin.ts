@@ -118,6 +118,7 @@ adminRoutes.get("/verification-requests", async (c) => {
       status: r.status,
       businessLegalName: r.business_legal_name,
       businessType: r.business_type,
+      nib: r.nib ?? "",
       contactName: r.contact_name,
       contactEmail: r.contact_email,
       contactPhone: r.contact_phone,

@@ -22,7 +22,7 @@ publicRoutes.get("/directory", async (c) => {
   const params: unknown[] = [];
   let i = 1;
   if (q) {
-    where.push(`(bp.name ILIKE $${i} OR bp.description ILIKE $${i} OR bp.category ILIKE $${i})`);
+    where.push(`(bp.name ILIKE $${i} OR bp.tagline ILIKE $${i} OR bp.description ILIKE $${i} OR bp.category ILIKE $${i})`);
     params.push(`%${q}%`);
     i++;
   }
@@ -32,12 +32,12 @@ publicRoutes.get("/directory", async (c) => {
     i++;
   }
   if (location) {
-    where.push(`(bp.location ILIKE $${i} OR bp.address ILIKE $${i})`);
+    where.push(`(bp.location ILIKE $${i} OR bp.province ILIKE $${i} OR bp.regency ILIKE $${i} OR bp.district ILIKE $${i} OR bp.village ILIKE $${i} OR bp.address ILIKE $${i})`);
     params.push(`%${location}%`);
     i++;
   }
   params.push(limit, offset);
-  const sql = `SELECT bp.name, bp.slug, bp.description, bp.category, bp.location, bp.logo_url, bp.verification_badge,
+  const sql = `SELECT bp.name, bp.slug, bp.tagline, bp.description, bp.category, bp.location, bp.province, bp.regency, bp.logo_url, bp.verification_badge,
                       (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount",
                       COUNT(*) OVER()::int as "_total"
                FROM business_profiles bp
@@ -62,9 +62,12 @@ publicRoutes.get("/directory", async (c) => {
       items: res.rows.map((r: any) => ({
         name: r.name,
         slug: r.slug,
+        tagline: r.tagline ?? "",
         description: r.description,
         category: r.category,
         location: r.location,
+        province: r.province ?? "",
+        regency: r.regency ?? "",
         logoUrl: r.logo_url,
         verificationBadge: r.verification_badge,
         catalogCount: r.catalogCount,
@@ -107,11 +110,18 @@ publicRoutes.get("/business/:slug", async (c) => {
     data: {
       name: row.name,
       slug: row.slug,
+      tagline: row.tagline ?? "",
       description: row.description,
       category: row.category,
       location: row.location,
+      province: row.province ?? "",
+      regency: row.regency ?? "",
+      district: row.district ?? "",
+      village: row.village ?? "",
+      googleMapsUrl: row.google_maps_url ?? "",
       address: row.address,
       openingHours: row.opening_hours,
+      openingHoursSchedule: row.opening_hours_schedule ?? null,
       whatsapp: row.whatsapp,
       phone: row.phone,
       email: row.email,
@@ -119,6 +129,7 @@ publicRoutes.get("/business/:slug", async (c) => {
       instagram: row.instagram,
       facebook: row.facebook,
       tiktok: row.tiktok,
+      linkedin: row.linkedin ?? "",
       logoUrl: row.logo_url,
       coverUrl: row.cover_url,
       verificationBadge: row.verification_badge,

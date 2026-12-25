@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { query, withTransaction } from "../db/pool.js";
-import { requireAuth } from "../middleware/auth.js";
+import { invalidateAuthCacheForHeader, requireAuth } from "../middleware/auth.js";
 import { audit } from "../lib/audit.js";
-import { normalizeSlug, isReservedSlug } from "@tandausaha/shared";
+import { normalizeSlug, isReservedSlug, updateMyProfileSchema } from "@tandausaha/shared";
 
 export const authRoutes = new Hono();
 
@@ -20,6 +20,32 @@ authRoutes.get("/me", requireAuth, async (c) => {
     [user.id],
   );
   return c.json({ ok: true, data: { user, workspaces: memberships.rows } });
+});
+
+authRoutes.put("/me", requireAuth, async (c) => {
+  const user = c.get("user")!;
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = updateMyProfileSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(
+      { ok: false, error: { message: "Data profil tidak valid.", details: parsed.error.flatten() } },
+      400,
+    );
+  }
+  const { name } = parsed.data;
+  const res = await query(
+    `UPDATE users SET name=$1, updated_at=now() WHERE id=$2
+     RETURNING id, email, name, is_platform_admin as "isPlatformAdmin", email_verified_at as "emailVerifiedAt", supabase_user_id as "supabaseUserId"`,
+    [name, user.id],
+  );
+  await invalidateAuthCacheForHeader(c.req.header("authorization"));
+  await audit({
+    actorUserId: user.id,
+    action: "user.profile.update",
+    entityType: "user",
+    entityId: user.id,
+  });
+  return c.json({ ok: true, data: { user: res.rows[0] } });
 });
 
 /**

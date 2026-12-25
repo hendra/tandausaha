@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import QRCode from "qrcode";
-import { businessProfileSchema, validateSlug } from "@tandausaha/shared";
+import { businessProfileSchema, formatOpeningHoursSchedule, validateSlug } from "@tandausaha/shared";
 import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
 import { query } from "../db/pool.js";
@@ -39,19 +39,36 @@ businessRoutes.put("/", requireWorkspaceMember(["owner", "admin"]), async (c) =>
   if (conflict.rowCount)
     return c.json({ ok: false, error: { message: "Slug sudah digunakan usaha lain." } }, 409);
 
+  const derivedLocation =
+    [data.regency, data.province].filter((v) => v && v.trim()).join(", ") ||
+    data.location ||
+    "";
+  const derivedOpeningHours = data.openingHoursSchedule
+    ? formatOpeningHoursSchedule(data.openingHoursSchedule)
+    : (data.openingHours ?? "");
+
   const res = await query(
     `UPDATE business_profiles SET
-      name=$1, slug=$2, description=$3, category=$4, location=$5, opening_hours=$6,
-      whatsapp=$7, phone=$8, email=$9, website=$10, instagram=$11, facebook=$12, tiktok=$13,
-      address=$14, is_published=$15, updated_at=now()
-     WHERE workspace_id=$16 RETURNING *`,
+      name=$1, slug=$2, tagline=$3, description=$4, category=$5, location=$6,
+      province=$7, regency=$8, district=$9, village=$10, google_maps_url=$11,
+      opening_hours=$12, opening_hours_schedule=$13,
+      whatsapp=$14, phone=$15, email=$16, website=$17, instagram=$18, facebook=$19, tiktok=$20, linkedin=$21,
+      address=$22, is_published=$23, updated_at=now()
+     WHERE workspace_id=$24 RETURNING *`,
     [
       data.name,
       slug,
+      data.tagline ?? "",
       data.description ?? "",
       data.category ?? "",
-      data.location ?? "",
-      data.openingHours ?? "",
+      derivedLocation,
+      data.province ?? "",
+      data.regency ?? "",
+      data.district ?? "",
+      data.village ?? "",
+      data.googleMapsUrl ?? "",
+      derivedOpeningHours,
+      data.openingHoursSchedule ? JSON.stringify(data.openingHoursSchedule) : null,
       data.whatsapp ?? "",
       data.phone ?? "",
       data.email ?? "",
@@ -59,6 +76,7 @@ businessRoutes.put("/", requireWorkspaceMember(["owner", "admin"]), async (c) =>
       data.instagram ?? "",
       data.facebook ?? "",
       data.tiktok ?? "",
+      data.linkedin ?? "",
       data.address ?? "",
       !!data.isPublished,
       m.workspaceId,
@@ -164,11 +182,18 @@ function mapProfile(row: any) {
     workspaceId: row.workspace_id,
     name: row.name,
     slug: row.slug,
+    tagline: row.tagline ?? "",
     description: row.description,
     category: row.category,
     location: row.location,
+    province: row.province ?? "",
+    regency: row.regency ?? "",
+    district: row.district ?? "",
+    village: row.village ?? "",
+    googleMapsUrl: row.google_maps_url ?? "",
     address: row.address,
     openingHours: row.opening_hours,
+    openingHoursSchedule: row.opening_hours_schedule ?? null,
     whatsapp: row.whatsapp,
     phone: row.phone,
     email: row.email,
@@ -176,6 +201,7 @@ function mapProfile(row: any) {
     instagram: row.instagram,
     facebook: row.facebook,
     tiktok: row.tiktok,
+    linkedin: row.linkedin ?? "",
     logoUrl: row.logo_url,
     coverUrl: row.cover_url,
     isPublished: row.is_published,

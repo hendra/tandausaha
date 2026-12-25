@@ -11,12 +11,23 @@ import { api, getError, openApiBlob, PUBLIC_APP_URL } from "./api";
 import { optimizeImageFile } from "./lib/image-optimize";
 import { supabase } from "./lib/supabase";
 import {
+  buildGoogleMapsEmbedUrl,
+  buildGoogleMapsLink,
+  BUSINESS_CATEGORIES,
   businessProfileSchema,
   catalogItemSchema,
+  createDefaultOpeningHoursSchedule,
   customerSchema,
   formatIDR,
+  formatOpeningHoursSchedule,
   invoiceSchema,
+  OPERATING_DAYS,
+  OPERATING_TIME_OPTIONS,
+  passwordSchema,
+  updateMyProfileSchema,
   verificationRequestSchema,
+  type OpeningHoursSchedule,
+  type OperatingDayKey,
 } from "@tandausaha/shared";
 import {
   AuthLoading,
@@ -240,6 +251,7 @@ function DashboardShell({
     { to: "/verifikasi", label: "Verifikasi", icon: "verify" },
     { to: "/whatsapp", label: "WhatsApp", icon: "whatsapp" },
     { to: "/billing", label: "Langganan", icon: "billing" },
+    { to: "/profil-saya", label: "Profil saya", icon: "user" },
   ];
   const loc = useLocation();
   const isNavActive = (to: string) =>
@@ -408,6 +420,7 @@ function DashboardShell({
             <Route path="/verifikasi" element={<VerificationPage ws={ws} />} />
             <Route path="/whatsapp" element={<WhatsAppPage ws={ws} />} />
             <Route path="/billing" element={<BillingPage ws={ws} reloadMe={reloadMe} />} />
+            <Route path="/profil-saya" element={<MyProfilePage me={me} reloadMe={reloadMe} />} />
             <Route
               path="/admin"
               element={me.user.isPlatformAdmin ? <AdminPage /> : <Navigate to="/" />}
@@ -555,17 +568,99 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
   const set = (k: string, v: any) => setData((d: any) => ({ ...d, [k]: v }));
+  const schedule: OpeningHoursSchedule =
+    data?.openingHoursSchedule ?? createDefaultOpeningHoursSchedule();
+  const updateSchedule = (next: OpeningHoursSchedule) => {
+    setData((d: any) => ({
+      ...d,
+      openingHoursSchedule: next,
+      openingHours: formatOpeningHoursSchedule(next),
+    }));
+  };
+  const toggleDay = (day: OperatingDayKey) => {
+    const cur = schedule[day];
+    updateSchedule({
+      ...schedule,
+      [day]: {
+        isOpen: !cur.isOpen,
+        slots: cur.slots?.length ? cur.slots : [{ open: "08:00", close: "17:00" }],
+      },
+    });
+  };
+  const updateSlot = (day: OperatingDayKey, idx: number, field: "open" | "close", val: string) => {
+    const cur = schedule[day];
+    const nextSlots = cur.slots.map((s, i) => (i === idx ? { ...s, [field]: val } : s));
+    updateSchedule({ ...schedule, [day]: { ...cur, slots: nextSlots } });
+  };
+  const addSlot = (day: OperatingDayKey) => {
+    const cur = schedule[day];
+    if (cur.slots.length >= 6) return;
+    updateSchedule({
+      ...schedule,
+      [day]: { ...cur, slots: [...cur.slots, { open: "13:00", close: "17:00" }] },
+    });
+  };
+  const removeSlot = (day: OperatingDayKey, idx: number) => {
+    const cur = schedule[day];
+    if (cur.slots.length <= 1) return;
+    updateSchedule({
+      ...schedule,
+      [day]: { ...cur, slots: cur.slots.filter((_, i) => i !== idx) },
+    });
+  };
+  const applyPreset = (preset: "weekdays" | "everyday" | "copy_mon") => {
+    if (preset === "weekdays") {
+      const next = { ...schedule };
+      for (const d of OPERATING_DAYS) {
+        const isWeekday = !["sat", "sun"].includes(d.key);
+        next[d.key] = {
+          isOpen: isWeekday,
+          slots: next[d.key]?.slots?.length ? next[d.key].slots : [{ open: "08:00", close: "17:00" }],
+        };
+      }
+      updateSchedule(next);
+    } else if (preset === "everyday") {
+      const next = { ...schedule };
+      for (const d of OPERATING_DAYS) {
+        next[d.key] = {
+          isOpen: true,
+          slots: next[d.key]?.slots?.length ? next[d.key].slots : [{ open: "08:00", close: "17:00" }],
+        };
+      }
+      updateSchedule(next);
+    } else {
+      const monSlots = schedule.mon?.slots?.length ? schedule.mon.slots : [{ open: "08:00", close: "17:00" }];
+      const next = { ...schedule };
+      for (const d of OPERATING_DAYS) {
+        if (next[d.key]?.isOpen) {
+          next[d.key] = { isOpen: true, slots: monSlots.map((s) => ({ ...s })) };
+        }
+      }
+      updateSchedule(next);
+    }
+  };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!data) return;
     setErr("");
     setMsg("");
-    const check = businessProfileSchema.safeParse({
+    const activeSchedule = data.openingHoursSchedule ?? schedule;
+    const payload = {
       ...data,
+      tagline: data.tagline ?? "",
       description: data.description ?? "",
       category: data.category ?? "",
-      location: data.location ?? "",
-      openingHours: data.openingHours ?? "",
+      province: data.province ?? "",
+      regency: data.regency ?? "",
+      district: data.district ?? "",
+      village: data.village ?? "",
+      googleMapsUrl: data.googleMapsUrl ?? "",
+      location:
+        [data.regency, data.province].filter((v: string) => v && v.trim()).join(", ") ||
+        data.location ||
+        "",
+      openingHours: formatOpeningHoursSchedule(activeSchedule),
+      openingHoursSchedule: activeSchedule,
       whatsapp: data.whatsapp ?? "",
       phone: data.phone ?? "",
       email: data.email ?? "",
@@ -573,9 +668,11 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       instagram: data.instagram ?? "",
       facebook: data.facebook ?? "",
       tiktok: data.tiktok ?? "",
+      linkedin: data.linkedin ?? "",
       address: data.address ?? "",
       isPublished: Boolean(data.isPublished),
-    });
+    };
+    const check = businessProfileSchema.safeParse(payload);
     if (!check.success) {
       setErr(check.error.issues[0]?.message ?? "Data profil bisnis tidak valid.");
       return;
@@ -584,7 +681,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     try {
       const saved = await api(`/api/workspaces/${ws.workspaceId}/business`, {
         method: "PUT",
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
       setData(saved);
       setMsg("Profil bisnis disimpan.");
@@ -667,11 +764,20 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const publicUrl = `${PUBLIC_APP_URL}/${data.slug}`;
   const descLen = (data.description || "").trim().length;
   const waDigits = (data.whatsapp || "").replace(/\D/g, "");
+  const displayLocation =
+    [data.regency, data.province].filter((v: string) => v && v.trim()).join(", ") ||
+    data.location ||
+    "";
+  const mapsSearchUrl = buildGoogleMapsLink(data) ?? "";
+  const mapsEmbedUrl = buildGoogleMapsEmbedUrl(data) ?? "";
+  const effectiveOpeningHours = data.openingHoursSchedule
+    ? formatOpeningHoursSchedule(data.openingHoursSchedule)
+    : data.openingHours || "";
   const checks = [
     { label: "Nama & slug unik terisi", ok: (data.name || "").trim().length > 2 && (data.slug || "").trim().length > 2 },
-    { label: "Deskripsi 50–160 karakter", ok: descLen >= 50 && descLen <= 160 },
-    { label: "Kategori & lokasi jelas", ok: !!(data.category || "").trim() && !!(data.location || "").trim() },
-    { label: "Jam operasional tercantum", ok: !!(data.openingHours || "").trim() },
+    { label: "Tagline & deskripsi jelas", ok: !!(data.tagline || "").trim() && descLen >= 30 },
+    { label: "Kategori & wilayah lengkap", ok: !!(data.category || "").trim() && !!(data.province || "").trim() && !!(data.regency || "").trim() },
+    { label: "Jam operasional tercantum", ok: !!effectiveOpeningHours.trim() },
     { label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 },
     { label: "Alamat lengkap", ok: (data.address || "").trim().length > 8 },
     { label: "Foto sampul terpasang", ok: !!data.coverUrl },
@@ -860,18 +966,27 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   />
                 </Field>
                 <Field label="Kategori">
-                  <input
+                  <select
                     value={data.category || ""}
                     onChange={(e) => set("category", e.target.value)}
-                    placeholder="Contoh: Kuliner"
-                    maxLength={80}
-                  />
+                  >
+                    <option value="">Pilih kategori usaha...</option>
+                    {BUSINESS_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    {data.category &&
+                      !(BUSINESS_CATEGORIES as readonly string[]).includes(data.category) && (
+                        <option value={data.category}>{data.category}</option>
+                      )}
+                  </select>
                 </Field>
-                <Field label="Lokasi">
+                <Field label="Tagline" hint="Slogan singkat yang merangkum nilai usaha Anda.">
                   <input
-                    value={data.location || ""}
-                    onChange={(e) => set("location", e.target.value)}
-                    placeholder="Kota, Provinsi"
+                    value={data.tagline || ""}
+                    onChange={(e) => set("tagline", e.target.value)}
+                    placeholder="cth. Kopi pilihan Nusantara sejak 2018"
                     maxLength={160}
                   />
                 </Field>
@@ -889,30 +1004,216 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                     maxLength={2000}
                   />
                 </Field>
-                <Field label="Alamat">
-                  <textarea
-                    rows={2}
-                    value={data.address || ""}
-                    onChange={(e) => set("address", e.target.value)}
-                    placeholder="cth. Jl. Merdeka No. 12, Bandung"
-                    maxLength={300}
-                  />
-                </Field>
               </div>
             </div>
 
             <div className="card card-pad">
-              <h3 className="card-title">Kontak &amp; jam operasional</h3>
-              <p className="card-sub">Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.</p>
+              <h3 className="card-title">Alamat &amp; Google Maps</h3>
+              <p className="card-sub">Detail wilayah dan titik lokasi agar pelanggan mudah menemukan usaha Anda.</p>
               <div className="form-grid">
-                <Field label="Jam operasional">
+                <Field label="Provinsi">
                   <input
-                    value={data.openingHours || ""}
-                    onChange={(e) => set("openingHours", e.target.value)}
-                    placeholder="Senin–Sabtu 08.00–21.00"
+                    value={data.province || ""}
+                    onChange={(e) => set("province", e.target.value)}
+                    placeholder="cth. Jawa Barat"
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="Kabupaten / Kota">
+                  <input
+                    value={data.regency || ""}
+                    onChange={(e) => set("regency", e.target.value)}
+                    placeholder="cth. Kota Bandung"
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="Kecamatan">
+                  <input
+                    value={data.district || ""}
+                    onChange={(e) => set("district", e.target.value)}
+                    placeholder="cth. Coblong"
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="Kelurahan / Desa">
+                  <input
+                    value={data.village || ""}
+                    onChange={(e) => set("village", e.target.value)}
+                    placeholder="cth. Dago"
+                    maxLength={100}
+                  />
+                </Field>
+              </div>
+              <div className="stack" style={{ gap: 14, marginTop: 14 }}>
+                <Field label="Alamat lengkap (Jalan, No, RT/RW, Kode Pos)">
+                  <textarea
+                    rows={2}
+                    value={data.address || ""}
+                    onChange={(e) => set("address", e.target.value)}
+                    placeholder="cth. Jl. Ir. H. Juanda No. 12, RT 02/RW 05"
                     maxLength={300}
                   />
                 </Field>
+                <Field
+                  label="Link Google Maps"
+                  hint="Tempel tautan Google Maps usaha Anda (diawali https://)."
+                >
+                  <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
+                    <input
+                      type="url"
+                      style={{ flex: 1 }}
+                      value={data.googleMapsUrl || ""}
+                      onChange={(e) => set("googleMapsUrl", e.target.value)}
+                      placeholder="https://maps.google.com/?q=..."
+                      maxLength={500}
+                      pattern="https?://.+"
+                      title="Link Google Maps harus diawali http:// atau https://"
+                    />
+                    {mapsSearchUrl && (
+                      <a
+                        className="btn btn-secondary btn-sm"
+                        href={mapsSearchUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Buka Maps
+                      </a>
+                    )}
+                  </div>
+                </Field>
+                {mapsEmbedUrl && (
+                  <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}>
+                    <iframe
+                      title="Pratinjau Google Maps"
+                      src={mapsEmbedUrl}
+                      width="100%"
+                      height="220"
+                      style={{ border: 0, display: "block" }}
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="card card-pad">
+              <h3 className="card-title">Jam operasional</h3>
+              <p className="card-sub">Pilih hari buka dan tambahkan satu atau beberapa sesi jam operasional per hari.</p>
+              <div className="btn-row" style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => applyPreset("weekdays")}
+                >
+                  Senin–Jumat
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => applyPreset("everyday")}
+                >
+                  Setiap Hari
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => applyPreset("copy_mon")}
+                >
+                  Samakan jam Senin
+                </button>
+              </div>
+              <div className="stack" style={{ gap: 10 }}>
+                {OPERATING_DAYS.map((day) => {
+                  const dayCfg = schedule[day.key] ?? { isOpen: false, slots: [{ open: "08:00", close: "17:00" }] };
+                  return (
+                    <div
+                      key={day.key}
+                      style={{
+                        border: "1px solid var(--line)",
+                        borderRadius: 10,
+                        padding: "10px 12px",
+                        background: dayCfg.isOpen ? "var(--surface)" : "var(--bg)",
+                      }}
+                    >
+                      <div className="spread" style={{ gap: 10, flexWrap: "wrap" }}>
+                        <label className="inline-check" style={{ fontWeight: 700, minWidth: 110, margin: 0 }}>
+                          <input
+                            type="checkbox"
+                            checked={dayCfg.isOpen}
+                            onChange={() => toggleDay(day.key)}
+                          />
+                          <span>{day.label}</span>
+                        </label>
+                        {!dayCfg.isOpen ? (
+                          <span className="small muted">Tutup</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => addSlot(day.key)}
+                            disabled={dayCfg.slots.length >= 6}
+                          >
+                            + Tambah jam
+                          </button>
+                        )}
+                      </div>
+                      {dayCfg.isOpen && (
+                        <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+                          {dayCfg.slots.map((slot, idx) => (
+                            <div key={idx} className="row" style={{ gap: 8, alignItems: "center" }}>
+                              <select
+                                aria-label={`${day.label} buka ${idx + 1}`}
+                                value={slot.open}
+                                onChange={(e) => updateSlot(day.key, idx, "open", e.target.value)}
+                                style={{ width: "auto", minWidth: 96 }}
+                              >
+                                {OPERATING_TIME_OPTIONS.map((t) => (
+                                  <option key={t} value={t}>
+                                    {t}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="small muted">s/d</span>
+                              <select
+                                aria-label={`${day.label} tutup ${idx + 1}`}
+                                value={slot.close}
+                                onChange={(e) => updateSlot(day.key, idx, "close", e.target.value)}
+                                style={{ width: "auto", minWidth: 96 }}
+                              >
+                                {OPERATING_TIME_OPTIONS.map((t) => (
+                                  <option key={t} value={t}>
+                                    {t}
+                                  </option>
+                                ))}
+                              </select>
+                              {dayCfg.slots.length > 1 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => removeSlot(day.key, idx)}
+                                  aria-label={`Hapus sesi ${idx + 1}`}
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="small muted" style={{ marginTop: 10 }}>
+                Ringkasan: {effectiveOpeningHours || "Belum diatur"}
+              </div>
+            </div>
+
+            <div className="card card-pad">
+              <h3 className="card-title">Kontak &amp; sosial media</h3>
+              <p className="card-sub">Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.</p>
+              <div className="form-grid">
                 <Field label="WhatsApp" hint="Format internasional, diawali 62.">
                   <input
                     type="tel"
@@ -979,6 +1280,14 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                     maxLength={100}
                   />
                 </Field>
+                <Field label="LinkedIn">
+                  <input
+                    value={data.linkedin || ""}
+                    onChange={(e) => set("linkedin", e.target.value)}
+                    placeholder="https://linkedin.com/company/..."
+                    maxLength={150}
+                  />
+                </Field>
               </div>
               <div className="form-actions" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 18 }}>
                 <button className="btn btn-primary" disabled={busy} type="submit">
@@ -1019,9 +1328,14 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                 <h3 className="biz-preview-title">
                   {data.name || "Nama usaha Anda"}
                 </h3>
+                {data.tagline && (
+                  <p className="small muted" style={{ margin: "2px 0 8px", fontWeight: 600 }}>
+                    {data.tagline}
+                  </p>
+                )}
                 <div className="biz-preview-meta">
                   <span className="badge">{data.category || "Kategori"}</span>
-                  {data.location && <span>{data.location}</span>}
+                  {displayLocation && <span>{displayLocation}</span>}
                 </div>
                 {data.description && (
                   <p className="biz-preview-desc">
@@ -1106,11 +1420,12 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                 {shortUrl}
               </div>
               <div className="seo-snippet-title">
-                {data.name || "Nama usaha"} — {data.category || "Usaha lokal"} di {(data.location || "Indonesia").split(",")[0]} | TandaUsaha
+                {data.name || "Nama usaha"} — {data.category || "Usaha lokal"} di {(displayLocation || "Indonesia").split(",")[0]} | TandaUsaha
               </div>
               <p className="seo-snippet-desc">
+                {data.tagline ? `${data.tagline}. ` : ""}
                 {data.description || "Profil bisnis online di TandaUsaha."}
-                {data.openingHours ? ` Buka ${data.openingHours.replace(/\.$/, "")}.` : ""}
+                {effectiveOpeningHours ? ` Buka ${effectiveOpeningHours.replace(/\.$/, "")}.` : ""}
               </p>
             </div>
           </div>
@@ -2071,6 +2386,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
   const [form, setForm] = useState<any>({
     businessLegalName: "",
     businessType: "",
+    nib: "",
     contactName: "",
     contactEmail: "",
     contactPhone: "",
@@ -2165,6 +2481,17 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 required
               />
             </Field>
+            <Field label="NIB (Nomor Induk Berusaha)" hint="13 digit angka NIB dari OSS (opsional jika belum ada).">
+              <input
+                className="mono"
+                value={form.nib}
+                onChange={(e) => setForm({ ...form, nib: e.target.value.replace(/\D/g, "").slice(0, 13) })}
+                placeholder="13 digit angka NIB"
+                maxLength={13}
+                pattern="\d{13}"
+                title="NIB harus terdiri dari 13 digit angka"
+              />
+            </Field>
             <Field label="Nama kontak">
               <input
                 value={form.contactName}
@@ -2252,6 +2579,9 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                   <div className="spread">
                     <div>
                       <div style={{ fontWeight: 600 }}>{r.businessLegalName}</div>
+                      {r.nib && (
+                        <div className="small muted mono">NIB: {r.nib}</div>
+                      )}
                       <div className="small muted">
                         {new Date(r.createdAt).toLocaleString("id-ID")}
                       </div>
@@ -2636,6 +2966,160 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
   );
 }
 
+function MyProfilePage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
+  const [name, setName] = useState(me.user.name || "");
+  const [profileMsg, setProfileMsg] = useState("");
+  const [profileErr, setProfileErr] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passMsg, setPassMsg] = useState("");
+  const [passErr, setPassErr] = useState("");
+  const [passBusy, setPassBusy] = useState(false);
+
+  useEffect(() => {
+    setName(me.user.name || "");
+  }, [me.user.name]);
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileErr("");
+    setProfileMsg("");
+    const check = updateMyProfileSchema.safeParse({ name });
+    if (!check.success) {
+      setProfileErr(check.error.issues[0]?.message ?? "Nama tidak valid.");
+      return;
+    }
+    setProfileBusy(true);
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.updateUser({ data: { name: check.data.name } });
+        if (error) throw error;
+      }
+      await api("/api/auth/me", {
+        method: "PUT",
+        body: JSON.stringify({ name: check.data.name }),
+      });
+      await reloadMe();
+      setProfileMsg("Data profil Anda berhasil diperbarui.");
+    } catch (e) {
+      setProfileErr(getError(e));
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const savePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassErr("");
+    setPassMsg("");
+    const check = passwordSchema.safeParse(newPassword);
+    if (!check.success) {
+      setPassErr(check.error.issues[0]?.message ?? "Kata sandi tidak valid.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPassErr("Konfirmasi kata sandi tidak cocok.");
+      return;
+    }
+    if (!supabase) {
+      setPassErr("Pengubahan kata sandi memerlukan konfigurasi Supabase Auth.");
+      return;
+    }
+    setPassBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmPassword("");
+      setPassMsg("Kata sandi berhasil diperbarui.");
+    } catch (e) {
+      setPassErr(getError(e));
+    } finally {
+      setPassBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack rise">
+      <div className="page-header">
+        <div>
+          <h2>Profil saya</h2>
+          <p>Kelola informasi akun dan kata sandi Anda.</p>
+        </div>
+      </div>
+
+      <div className="grid grid-2">
+        <div className="card card-pad">
+          <h3 className="card-title">Data pengguna</h3>
+          <p className="card-sub">Perbarui nama tampilan akun TandaUsaha Anda.</p>
+          {profileMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{profileMsg}</div>}
+          {profileErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{profileErr}</div>}
+          <form onSubmit={saveProfile} className="stack" style={{ gap: 14 }}>
+            <Field label="Nama lengkap">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                minLength={2}
+                maxLength={100}
+                required
+              />
+            </Field>
+            <Field
+              label="Email"
+              hint={me.user.emailVerifiedAt ? "Email terverifikasi." : "Email belum diverifikasi."}
+            >
+              <input type="email" value={me.user.email} disabled />
+            </Field>
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit" disabled={profileBusy}>
+                {profileBusy ? "Menyimpan..." : "Simpan profil"}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="card card-pad">
+          <h3 className="card-title">Ubah kata sandi</h3>
+          <p className="card-sub">Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.</p>
+          {passMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{passMsg}</div>}
+          {passErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{passErr}</div>}
+          <form onSubmit={savePassword} className="stack" style={{ gap: 14 }}>
+            <Field label="Kata sandi baru">
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                required
+              />
+            </Field>
+            <Field label="Konfirmasi kata sandi baru">
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                required
+              />
+            </Field>
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit" disabled={passBusy}>
+                {passBusy ? "Memperbarui..." : "Perbarui kata sandi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AdminPage() {
   const stats = useAsync<any>(() => api("/api/admin/stats"), []);
   const businesses = useAsync<any[]>(() => api("/api/admin/businesses"), []);
@@ -2734,6 +3218,7 @@ function AdminPage() {
                   <td>
                     <div style={{ fontWeight: 600 }}>{v.businessName || v.businessLegalName}</div>
                     <div className="small muted">{v.businessSlug}</div>
+                    {v.nib && <div className="small muted mono">NIB: {v.nib}</div>}
                   </td>
                   <td>
                     <div className="small">{v.contactName}</div>

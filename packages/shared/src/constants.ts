@@ -99,6 +99,124 @@ export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export const BUSINESS_REPORT_STATUSES = ["open", "reviewing", "resolved", "dismissed"] as const;
 export type BusinessReportStatus = (typeof BUSINESS_REPORT_STATUSES)[number];
 
+export const BUSINESS_CATEGORIES = [
+  "Kuliner & F&B",
+  "Retail & Toko",
+  "Fashion & Aksesoris",
+  "Kesehatan & Kecantikan",
+  "Jasa & Konsultasi",
+  "Teknologi & Digital",
+  "Kreatif, Desain & Media",
+  "Pendidikan & Pelatihan",
+  "Properti & Konstruksi",
+  "Otomotif & Bengkel",
+  "Pertanian, Peternakan & Perikanan",
+  "Kerajinan & Manufaktur",
+  "Travel, Akomodasi & Pariwisata",
+  "Logistik & Transportasi",
+  "Event & Hiburan",
+  "Lainnya",
+] as const;
+
+export const OPERATING_DAYS = [
+  { key: "mon", label: "Senin", short: "Sen" },
+  { key: "tue", label: "Selasa", short: "Sel" },
+  { key: "wed", label: "Rabu", short: "Rab" },
+  { key: "thu", label: "Kamis", short: "Kam" },
+  { key: "fri", label: "Jumat", short: "Jum" },
+  { key: "sat", label: "Sabtu", short: "Sab" },
+  { key: "sun", label: "Minggu", short: "Min" },
+] as const;
+
+export type OperatingDayKey = (typeof OPERATING_DAYS)[number]["key"];
+
+export type OperatingTimeSlot = {
+  open: string;
+  close: string;
+};
+
+export type OperatingDaySchedule = {
+  isOpen: boolean;
+  slots: OperatingTimeSlot[];
+};
+
+export type OpeningHoursSchedule = Record<OperatingDayKey, OperatingDaySchedule>;
+
+export const OPERATING_TIME_OPTIONS: string[] = Array.from({ length: 48 }, (_, idx) => {
+  const h = String(Math.floor(idx / 2)).padStart(2, "0");
+  const m = idx % 2 === 0 ? "00" : "30";
+  return `${h}:${m}`;
+}).concat(["23:59"]);
+
+export function createDefaultOpeningHoursSchedule(): OpeningHoursSchedule {
+  return {
+    mon: { isOpen: true, slots: [{ open: "08:00", close: "17:00" }] },
+    tue: { isOpen: true, slots: [{ open: "08:00", close: "17:00" }] },
+    wed: { isOpen: true, slots: [{ open: "08:00", close: "17:00" }] },
+    thu: { isOpen: true, slots: [{ open: "08:00", close: "17:00" }] },
+    fri: { isOpen: true, slots: [{ open: "08:00", close: "17:00" }] },
+    sat: { isOpen: false, slots: [{ open: "09:00", close: "15:00" }] },
+    sun: { isOpen: false, slots: [{ open: "09:00", close: "15:00" }] },
+  };
+}
+
+export function formatOpeningHoursSchedule(schedule: Partial<OpeningHoursSchedule> | null | undefined): string {
+  if (!schedule) return "";
+  const openDays: { label: string; text: string }[] = [];
+  for (const day of OPERATING_DAYS) {
+    const entry = schedule[day.key];
+    if (!entry?.isOpen || !entry.slots?.length) continue;
+    const slotText = entry.slots.map((s) => `${s.open}–${s.close}`).join(", ");
+    openDays.push({ label: day.label, text: slotText });
+  }
+  if (openDays.length === 0) return "Tutup sementara";
+  return openDays.map((d) => `${d.label} ${d.text}`).join("; ");
+}
+
+export type BusinessAddressParts = {
+  address?: string | null;
+  village?: string | null;
+  district?: string | null;
+  regency?: string | null;
+  province?: string | null;
+  googleMapsUrl?: string | null;
+};
+
+function extractMapsQueryFromUrl(urlStr: string | null | undefined): string {
+  if (!urlStr || !/^https?:\/\//i.test(urlStr.trim())) return "";
+  try {
+    const u = new URL(urlStr.trim());
+    const q = u.searchParams.get("q") || u.searchParams.get("query");
+    if (q && q.trim()) return q.trim();
+    const atMatch = u.pathname.match(/@(-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?)/);
+    if (atMatch?.[1]) return atMatch[1];
+  } catch {
+    // ignore malformed URL
+  }
+  return "";
+}
+
+export function buildGoogleMapsLink(parts: BusinessAddressParts): string | null {
+  const raw = parts.googleMapsUrl?.trim();
+  if (raw && /^https?:\/\//i.test(raw)) return raw;
+  const query = [parts.address, parts.village, parts.district, parts.regency, parts.province]
+    .map((v) => v?.trim())
+    .filter(Boolean)
+    .join(", ");
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
+}
+
+export function buildGoogleMapsEmbedUrl(parts: BusinessAddressParts): string | null {
+  const addressQuery = [parts.address, parts.village, parts.district, parts.regency, parts.province]
+    .map((v) => v?.trim())
+    .filter(Boolean)
+    .join(", ");
+  const query = addressQuery || extractMapsQueryFromUrl(parts.googleMapsUrl);
+  return query
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`
+    : null;
+}
+
 export const RESERVED_SLUGS = new Set([
   "admin",
   "api",

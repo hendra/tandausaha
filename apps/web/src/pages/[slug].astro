@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { formatIDR } from '@tandausaha/shared';
+import { buildGoogleMapsEmbedUrl, buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
 import { PUBLIC_API_URL, PUBLIC_APP_URL } from '../lib/env';
 const { slug } = Astro.params;
 const apiBase = PUBLIC_API_URL;
@@ -38,15 +38,43 @@ const safeWebsite =
   typeof business?.website === 'string' && /^https?:\/\//i.test(business.website.trim())
     ? business.website.trim()
     : null;
+const safeLinkedinUrl =
+  typeof business?.linkedin === 'string' && /^https?:\/\//i.test(business.linkedin.trim())
+    ? business.linkedin.trim()
+    : null;
+const fullAddressParts = business
+  ? [
+      business.address,
+      business.village ? `Kel. ${business.village}` : '',
+      business.district ? `Kec. ${business.district}` : '',
+      business.regency,
+      business.province,
+    ].filter(Boolean)
+  : [];
+const fullAddressText = fullAddressParts.join(', ');
+const mapsLink = business ? buildGoogleMapsLink(business) : null;
+const mapsEmbedUrl = business ? buildGoogleMapsEmbedUrl(business) : null;
+const displayLocation =
+  business && (business.regency || business.province)
+    ? [business.regency, business.province].filter(Boolean).join(', ')
+    : business?.location || '';
 const title = business ? `${business.name} - TandaUsaha` : 'Profil tidak ditemukan - TandaUsaha';
-const desc = business ? (business.description || `Profil bisnis ${business.name} di TandaUsaha.`).slice(0, 160) : 'Profil bisnis tidak ditemukan.';
+const desc = business ? (business.tagline || business.description || `Profil bisnis ${business.name} di TandaUsaha.`).slice(0, 160) : 'Profil bisnis tidak ditemukan.';
 const jsonLd = business ? {
   '@context': 'https://schema.org',
   '@type': 'LocalBusiness',
   name: business.name,
-  description: business.description || undefined,
+  description: business.description || business.tagline || undefined,
   url: `${appBase}/${business.slug}`,
-  address: business.address ? { '@type': 'PostalAddress', streetAddress: business.address, addressLocality: business.location || undefined, addressCountry: 'ID' } : undefined,
+  address: (business.address || business.regency || business.province)
+    ? {
+        '@type': 'PostalAddress',
+        streetAddress: business.address || undefined,
+        addressLocality: business.regency || business.location || undefined,
+        addressRegion: business.province || undefined,
+        addressCountry: 'ID',
+      }
+    : undefined,
   image: business.logoUrl || undefined,
 } : null;
 ---
@@ -92,8 +120,13 @@ const jsonLd = business ? {
                       )}
                     </div>
                     <h1 style="font-size:clamp(24px,5vw,36px);margin-bottom:4px">{business.name}</h1>
+                    {business.tagline && (
+                      <div style="font-size:15.5px;font-weight:600;color:var(--ink);margin-bottom:4px">
+                        {business.tagline}
+                      </div>
+                    )}
                     <div class="muted" style="font-size:14.5px;font-weight:600">
-                      {business.category || 'Usaha'}{business.location ? ` · ${business.location}` : ''}
+                      {business.category || 'Usaha'}{displayLocation ? ` · ${displayLocation}` : ''}
                     </div>
                   </div>
                 </div>
@@ -165,16 +198,56 @@ const jsonLd = business ? {
               <div class="card">
                 <h3 style="margin:0 0 14px">Kontak &amp; info</h3>
                 <dl style="margin:0;display:flex;flex-direction:column;gap:12px">
-                  {business.address && (
+                  {(fullAddressText || mapsLink) && (
                     <div>
-                      <dt class="small muted" style="font-weight:700">Alamat</dt>
-                      <dd style="margin:2px 0 0;font-size:14px;line-height:1.5">{business.address}</dd>
+                      <dt class="small muted" style="font-weight:700">Alamat &amp; Lokasi</dt>
+                      {fullAddressText && (
+                        <dd style="margin:2px 0 0;font-size:14px;line-height:1.5">{fullAddressText}</dd>
+                      )}
+                      {mapsEmbedUrl && (
+                        <div style="margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid var(--line)">
+                          <iframe
+                            title={`Peta lokasi ${business.name}`}
+                            src={mapsEmbedUrl}
+                            width="100%"
+                            height="180"
+                            style="border:0;display:block"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"
+                          />
+                        </div>
+                      )}
+                      {mapsLink && (
+                        <dd style="margin:8px 0 0;font-size:14px">
+                          <a class="btn btn-secondary btn-sm" href={mapsLink} target="_blank" rel="noopener noreferrer">
+                            Buka di Google Maps ↗
+                          </a>
+                        </dd>
+                      )}
                     </div>
                   )}
-                  {business.openingHours && (
+                  {(business.openingHoursSchedule || business.openingHours) && (
                     <div>
                       <dt class="small muted" style="font-weight:700">Jam buka</dt>
-                      <dd style="margin:2px 0 0;font-size:14px">{business.openingHours}</dd>
+                      {business.openingHoursSchedule ? (
+                        <dd style="margin:4px 0 0;font-size:13.5px;display:flex;flex-direction:column;gap:4px">
+                          {OPERATING_DAYS.map((day) => {
+                            const entry = business.openingHoursSchedule?.[day.key];
+                            return (
+                              <div style="display:flex;justify-content:space-between;gap:12px">
+                                <span style="font-weight:600">{day.label}</span>
+                                <span class="muted">
+                                  {entry?.isOpen && entry.slots?.length
+                                    ? entry.slots.map((s: any) => `${s.open}–${s.close}`).join(', ')
+                                    : 'Tutup'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </dd>
+                      ) : (
+                        <dd style="margin:2px 0 0;font-size:14px">{business.openingHours}</dd>
+                      )}
                     </div>
                   )}
                   {emailToken && (
@@ -208,6 +281,18 @@ const jsonLd = business ? {
                     <div>
                       <dt class="small muted" style="font-weight:700">TikTok</dt>
                       <dd style="margin:2px 0 0;font-size:14px">{business.tiktok}</dd>
+                    </div>
+                  )}
+                  {business.linkedin && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">LinkedIn</dt>
+                      <dd style="margin:2px 0 0;font-size:14px">
+                        {safeLinkedinUrl ? (
+                          <a href={safeLinkedinUrl} target="_blank" rel="noopener noreferrer">{safeLinkedinUrl}</a>
+                        ) : (
+                          business.linkedin
+                        )}
+                      </dd>
                     </div>
                   )}
                 </dl>

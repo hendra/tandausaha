@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { BUSINESS_CATEGORIES } from '@tandausaha/shared';
 import { PUBLIC_API_URL } from '../lib/env';
 const apiBase = PUBLIC_API_URL;
 const q = Astro.url.searchParams.get('q') ?? '';
@@ -26,8 +27,13 @@ try {
       <p class="lead">Jelajahi profil bisnis, katalog layanan, dan kontak usaha lokal di TandaUsaha.</p>
       <form class="dir-search" method="get">
         <input name="q" value={q} maxlength="100" placeholder="Cari nama usaha..." aria-label="Cari nama usaha" />
-        <input name="category" value={category} maxlength="80" placeholder="Kategori" aria-label="Kategori" />
-        <input name="location" value={location} maxlength="100" placeholder="Lokasi" aria-label="Lokasi" />
+        <select name="category" aria-label="Kategori">
+          <option value="">Semua kategori</option>
+          {BUSINESS_CATEGORIES.map((cat) => (
+            <option value={cat} selected={category === cat}>{cat}</option>
+          ))}
+        </select>
+        <input name="location" value={location} maxlength="100" placeholder="Kota / Provinsi" aria-label="Lokasi" />
         <button class="btn btn-primary" type="submit">Cari</button>
       </form>
 
@@ -75,8 +81,8 @@ try {
                   </div>
                 </div>
                 <p class="small muted" style="margin:0;line-height:1.55">
-                  {(item.description || '').slice(0, 120) || 'Profil bisnis di TandaUsaha.'}
-                  {(item.description || '').length > 120 ? '…' : ''}
+                  {(item.tagline || item.description || '').slice(0, 120) || 'Profil bisnis di TandaUsaha.'}
+                  {(item.tagline || item.description || '').length > 120 ? '…' : ''}
                 </p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)">

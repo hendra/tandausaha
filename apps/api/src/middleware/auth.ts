@@ -30,6 +30,14 @@ function setCachedAuthUser(key: string, user: AuthUser): void {
   authCache.set(key, { user, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
 }
 
+export async function invalidateAuthCacheForHeader(authHeader: string | undefined): Promise<void> {
+  if (!authHeader) return;
+  const m = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!m) return;
+  const key = await hashToken(m[1]!.trim());
+  authCache.delete(key);
+}
+
 export type AuthUser = {
   id: string;
   email: string;

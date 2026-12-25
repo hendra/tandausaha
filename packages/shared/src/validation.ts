@@ -35,16 +35,58 @@ export const createWorkspaceSchema = z.object({
   name: workspaceNameSchema,
 });
 
+export const updateMyProfileSchema = z.object({
+  name: nameSchema,
+});
+
 export const membershipRoleSchema = z.enum(WORKSPACE_ROLES);
 export const planIdSchema = z.enum(PLAN_IDS);
+
+export const operatingTimeSlotSchema = z
+  .object({
+    open: z.string().regex(/^\d{2}:\d{2}$/, "Format jam harus HH:MM"),
+    close: z.string().regex(/^\d{2}:\d{2}$/, "Format jam harus HH:MM"),
+  })
+  .refine((s) => s.open !== s.close, "Jam buka dan tutup tidak boleh sama.");
+
+export const operatingDayScheduleSchema = z.object({
+  isOpen: z.boolean(),
+  slots: z.array(operatingTimeSlotSchema).max(6),
+});
+
+export const openingHoursScheduleSchema = z
+  .object({
+    mon: operatingDayScheduleSchema,
+    tue: operatingDayScheduleSchema,
+    wed: operatingDayScheduleSchema,
+    thu: operatingDayScheduleSchema,
+    fri: operatingDayScheduleSchema,
+    sat: operatingDayScheduleSchema,
+    sun: operatingDayScheduleSchema,
+  })
+  .nullable()
+  .optional();
 
 export const businessProfileSchema = z.object({
   name: z.string().trim().min(2).max(120),
   slug: z.string().trim().min(3).max(63),
+  tagline: z.string().trim().max(160).optional().default(""),
   description: z.string().trim().max(2000).optional().default(""),
   category: z.string().trim().max(80).optional().default(""),
   location: z.string().trim().max(160).optional().default(""),
-  openingHours: z.string().trim().max(300).optional().default(""),
+  province: z.string().trim().max(100).optional().default(""),
+  regency: z.string().trim().max(100).optional().default(""),
+  district: z.string().trim().max(100).optional().default(""),
+  village: z.string().trim().max(100).optional().default(""),
+  googleMapsUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || /^https?:\/\//i.test(v), "Link Google Maps harus diawali http:// atau https://")
+    .optional()
+    .default(""),
+  openingHours: z.string().trim().max(600).optional().default(""),
+  openingHoursSchedule: openingHoursScheduleSchema,
   whatsapp: z.string().trim().max(30).optional().default(""),
   phone: z.string().trim().max(30).optional().default(""),
   email: z.string().trim().email().optional().or(z.literal("")).default(""),
@@ -59,6 +101,7 @@ export const businessProfileSchema = z.object({
   instagram: z.string().trim().max(100).optional().default(""),
   facebook: z.string().trim().max(100).optional().default(""),
   tiktok: z.string().trim().max(100).optional().default(""),
+  linkedin: z.string().trim().max(150).optional().default(""),
   address: z.string().trim().max(300).optional().default(""),
   isPublished: z.boolean().optional().default(false),
 });
@@ -108,6 +151,12 @@ export const paymentSchema = z.object({
 export const verificationRequestSchema = z.object({
   businessLegalName: z.string().trim().min(2).max(160),
   businessType: z.string().trim().min(2).max(80),
+  nib: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{13}$/.test(v), "NIB harus terdiri dari 13 digit angka.")
+    .optional()
+    .default(""),
   contactName: z.string().trim().min(2).max(120),
   contactEmail: emailSchema,
   contactPhone: z.string().trim().min(6).max(30),
