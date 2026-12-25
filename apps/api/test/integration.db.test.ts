@@ -45,6 +45,15 @@ async function migrateFresh(dbUrl: string) {
   const client = new Pool({ connectionString: dbUrl });
   try {
     await client.query("SELECT 1");
+    // Supabase local images include the authenticated/anon roles. Migration 002
+    // references auth.uid() when those roles exist, so provide the standard
+    // Supabase helper in dedicated test databases too.
+    await client.query(`
+      CREATE SCHEMA IF NOT EXISTS auth;
+      CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
+      LANGUAGE sql STABLE
+      AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    `);
     await runner({
       dbClient: client as any,
       direction: "up",
@@ -376,5 +385,58 @@ describe("db integration (real app + dedicated local test database; auth adapter
     expect(revoke.status).toBe(200);
     const afterRevoke = await app.request(`/api/public/invoice/${linkBody.data.token}`);
     expect(afterRevoke.status).toBe(404);
+  });
+
+  it("one account can own multiple workspaces with exactly one business profile each", async () => {
+    const account = await register("Owner Multi", "owner-multi@example.test", "Toko Utama");
+    expect(account.res.status).toBe(201);
+    const ws1 = account.body.data.workspace.id as string;
+
+    const createWs = async (name: string) =>
+      app.request("/api/workspaces", {
+        method: "POST",
+        headers: { ...(await authed(account.token)), "content-type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+
+    const secondRes = await createWs("Cabang Dua");
+    const secondBody = await json(secondRes);
+    expect(secondRes.status).toBe(201);
+    const ws2 = secondBody.data.id as string;
+    expect(ws2).not.toBe(ws1);
+
+    const duplicateNameRes = await createWs("Toko Utama");
+    const duplicateNameBody = await json(duplicateNameRes);
+    expect(duplicateNameRes.status).toBe(201);
+    const ws3 = duplicateNameBody.data.id as string;
+
+    const me = await app.request("/api/auth/me", { headers: await authed(account.token) });
+    const meBody = await json(me);
+    const mine = meBody.data.workspaces.filter((w: any) => [ws1, ws2, ws3].includes(w.workspaceId));
+    expect(mine).toHaveLength(3);
+    expect(mine.every((w: any) => w.businessName && w.businessSlug)).toBe(true);
+
+    const counts = await pool.query(
+      `SELECT workspace_id, COUNT(*)::int AS count
+       FROM business_profiles
+       WHERE workspace_id = ANY($1::uuid[])
+       GROUP BY workspace_id`,
+      [[ws1, ws2, ws3]],
+    );
+    expect(counts.rows).toHaveLength(3);
+    expect(counts.rows.every((row: any) => row.count === 1)).toBe(true);
+
+    const slugs = await pool.query(
+      `SELECT workspace_id, slug FROM business_profiles WHERE workspace_id = ANY($1::uuid[])`,
+      [[ws1, ws2, ws3]],
+    );
+    expect(new Set(slugs.rows.map((row: any) => row.slug)).size).toBe(3);
+
+    await expect(
+      pool.query(
+        `INSERT INTO business_profiles (workspace_id, name, slug) VALUES ($1, $2, $3)`,
+        [ws2, "Profil Kedua", "profil-kedua-tidak-boleh-ada"],
+      ),
+    ).rejects.toMatchObject({ code: "23505" });
   });
 });
