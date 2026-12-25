@@ -48,8 +48,12 @@ app.use("/api/auth/*", authMiddleware);
 app.use("/api/workspaces/*", authMiddleware);
 app.use("/api/admin/*", authMiddleware);
 
-app.get("/health", (c) => c.json({ ok: true, data: { status: "ok", service: "tandausaha-api" } }));
+app.get("/health", (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json({ ok: true, data: { status: "ok", service: "tandausaha-api" } });
+});
 app.get("/ready", async (c) => {
+  c.header("Cache-Control", "no-store");
   try {
     await query("SELECT 1");
     return c.json({ ok: true, data: { status: "ready" } });

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { reportSchema } from "@tandausaha/shared";
+import { sha256 } from "../lib/crypto.js";
 import { query } from "../db/pool.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
@@ -182,35 +183,29 @@ publicRoutes.get("/sitemap-businesses", async (c) => {
 
 publicRoutes.get("/invoice/:token", async (c) => {
   const token = c.req.param("token");
-  const { sha256 } = await import("../lib/crypto.js");
   const tokenHash = sha256(token);
-  const tok = await query<{ invoice_id: string }>(
-    `SELECT invoice_id FROM invoice_public_tokens WHERE token_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
+  const inv = await query(
+    `SELECT i.*, bp.name as business_name, bp.slug as business_slug, bp.address as business_address, bp.email as business_email, bp.phone as business_phone
+     FROM invoice_public_tokens t
+     JOIN invoices i ON i.id = t.invoice_id
+     JOIN business_profiles bp ON bp.workspace_id = i.workspace_id
+     WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())`,
     [tokenHash],
   );
-  const row = tok.rows[0];
-  if (!row)
+  const invoice = inv.rows[0] as any;
+  if (!invoice) {
     return c.json(
       { ok: false, error: { message: "Tautan invoice tidak valid atau sudah dicabut." } },
       404,
     );
-  const inv = await query(
-    `SELECT i.*, bp.name as business_name, bp.slug as business_slug, bp.address as business_address, bp.email as business_email, bp.phone as business_phone
-     FROM invoices i
-     JOIN business_profiles bp ON bp.workspace_id=i.workspace_id
-     WHERE i.id=$1`,
-    [row.invoice_id],
-  );
-  const invoice = inv.rows[0] as any;
-  if (!invoice) return c.json({ ok: false, error: { message: "Invoice tidak ditemukan." } }, 404);
-  const lines = await query(
-    `SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY position ASC`,
-    [invoice.id],
-  );
-  const payments = await query(
-    `SELECT amount_minor, paid_at, method, note FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at ASC`,
-    [invoice.id],
-  );
+  }
+  const [lines, payments] = await Promise.all([
+    query(`SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY position ASC`, [invoice.id]),
+    query(
+      `SELECT amount_minor, paid_at, method, note FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at ASC`,
+      [invoice.id],
+    ),
+  ]);
   c.header("Cache-Control", "private, no-store");
   return c.json({ ok: true, data: mapPublicInvoice(invoice, lines.rows, payments.rows) });
 });

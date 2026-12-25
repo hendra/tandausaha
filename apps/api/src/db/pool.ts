@@ -13,6 +13,8 @@ export function getPool(): pg.Pool {
     connectionString: config.databaseUrl,
     ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
     max: 10,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 10000,
   });
   return _pool;
 }
@@ -42,7 +44,7 @@ export async function withTransaction<T>(fn: (client: pg.PoolClient) => Promise<
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     client.release();
