@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 import { config } from "../config.js";
 
@@ -6,17 +7,42 @@ const { Pool } = pg;
 export type DbClient = pg.Pool | pg.PoolClient;
 
 let _pool: pg.Pool | null = null;
+const requestPoolStore = new AsyncLocalStorage<{ pool: pg.Pool | null }>();
 
-export function getPool(): pg.Pool {
-  if (_pool) return _pool;
-  _pool = new Pool({
+function createPool(max = 10): pg.Pool {
+  return new Pool({
     connectionString: config.databaseUrl,
     ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
-    max: 10,
+    max,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,
   });
+}
+
+export function getPool(): pg.Pool {
+  const reqCtx = requestPoolStore.getStore();
+  if (reqCtx) {
+    if (!reqCtx.pool) reqCtx.pool = createPool(3);
+    return reqCtx.pool;
+  }
+  if (_pool) return _pool;
+  _pool = createPool(10);
   return _pool;
+}
+
+export async function runWithRequestPool<T>(
+  fn: () => Promise<T>,
+  onDone?: (pool: pg.Pool) => void,
+): Promise<T> {
+  const holder: { pool: pg.Pool | null } = { pool: null };
+  try {
+    return await requestPoolStore.run(holder, fn);
+  } finally {
+    if (holder.pool) {
+      if (onDone) onDone(holder.pool);
+      else await holder.pool.end().catch(() => {});
+    }
+  }
 }
 
 // Backward-compatible export for existing code (`pool.query(...)` / imports).

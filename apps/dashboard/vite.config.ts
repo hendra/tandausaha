@@ -15,8 +15,8 @@ function minifyHtmlPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  envDir: "../../",
+export default defineConfig(({ mode }) => ({
+  envDir: mode === "production" ? "." : "../../",
   plugins: [react(), minifyHtmlPlugin()],
   optimizeDeps: {
     include: ["react", "react-dom", "react-router-dom", "@supabase/supabase-js"],
@@ -48,4 +48,4 @@ export default defineConfig({
       "/ready": "http://localhost:3001",
     },
   },
-});
+}));

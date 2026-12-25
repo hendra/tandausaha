@@ -152,7 +152,8 @@ businessRoutes.get("/qr", requireWorkspaceMember(), async (c) => {
   const slug = res.rows[0]?.slug as string | undefined;
   if (!slug) return c.json({ ok: false, error: { message: "Profil bisnis belum ada." } }, 404);
   const publicUrl = `${config.appBaseUrl.replace(/\/$/, "")}/${slug}`;
-  const dataUrl = await QRCode.toDataURL(publicUrl, { width: 512, margin: 1 });
+  const svg = await QRCode.toString(publicUrl, { type: "svg", width: 512, margin: 1 });
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return c.json({ ok: true, data: { url: publicUrl, qrDataUrl: dataUrl } });
 });
 

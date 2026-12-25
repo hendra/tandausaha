@@ -22,7 +22,7 @@ app.use("*", secureHeaders());
 app.use(
   "*",
   cors({
-    origin: config.corsOrigins,
+    origin: (origin) => (config.corsOrigins.includes(origin) ? origin : ""),
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "X-Workspace-Id", "X-Request-Id"],
@@ -57,7 +57,8 @@ app.get("/ready", async (c) => {
   try {
     await query("SELECT 1");
     return c.json({ ok: true, data: { status: "ready" } });
-  } catch {
+  } catch (err) {
+    console.error("[ready-error]", err);
     return c.json({ ok: false, error: { message: "Database belum siap." } }, 503);
   }
 });

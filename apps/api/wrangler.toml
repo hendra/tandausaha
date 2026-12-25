@@ -4,8 +4,10 @@ compatibility_date = "2026-03-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
+APP_BASE_URL = "https://tandausaha-web.nicholash3ndra.workers.dev"
 APP_ENV = "production"
-CORS_ORIGINS = "https://tandausaha-web.nicholash3ndra.workers.dev, https://tandausaha-dashboard.nicholash3ndra.workers.dev, tandausaha.id, app.tandausaha.id"
+CORS_ORIGINS = "https://tandausaha-web.nicholash3ndra.workers.dev, https://tandausaha-dashboard.nicholash3ndra.workers.dev, https://tandausaha.id, https://app.tandausaha.id"
+DATABASE_SSL = "true"
 NODE_ENV = "production"
 STORAGE_DRIVER = "tigris"
 SUPABASE_URL = "https://jnppasyqvjrjuvritrxh.supabase.co"
@@ -13,7 +15,7 @@ TIGRIS_BUCKET = "tandausaha"
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
 [observability.logs]
-enabled = false
+enabled = true
 invocation_logs = true
 
 # Set real values via `wrangler secret put` / dashboard / CI secrets.
@@ -24,6 +26,6 @@ invocation_logs = true
 # TIGRIS_SECRET_ACCESS_KEY =
 
 # Optional: bind Hyperdrive for Postgres connection pooling.
-# [[hyperdrive]]
-# binding = "HYPERDRIVE"
-# id = "<hyperdrive-config-id>"
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "4bd16555dd474287b36754631bdbdd66"

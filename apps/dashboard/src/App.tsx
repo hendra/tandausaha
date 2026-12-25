@@ -137,9 +137,11 @@ export function App() {
       // If we have a Supabase session but no local workspace yet, bootstrap.
       if (supabase) {
         const { data: sess } = await supabase.auth.getSession();
-        if (sess.session) {
-          try { await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({}) }); } catch { /* ignore if already exists */ }
+        if (!sess.session) {
+          setMe(null);
+          return;
         }
+        try { await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({}) }); } catch { /* ignore if already exists */ }
       }
       const data = await api<Me>("/api/auth/me");
       setMe(data);
@@ -812,7 +814,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                       className="btn btn-secondary btn-sm"
                       style={{ flex: 1 }}
                       href={inlineQr.qrDataUrl}
-                      download={`qr-${data.slug}.png`}
+                      download={`qr-${data.slug}.${inlineQr.qrDataUrl.startsWith("data:image/svg+xml") ? "svg" : "png"}`}
                     >
                       Unduh
                     </a>
@@ -1141,7 +1143,11 @@ function BusinessPage({ ws }: { ws: Workspace }) {
               style={{ width: 210, height: 210, margin: "18px auto 0", borderRadius: 16, border: "1px solid var(--line)", padding: 8 }}
             />
             <div className="btn-row" style={{ marginTop: 18, justifyContent: "center" }}>
-              <a className="btn btn-primary" href={qr.qrDataUrl} download={`qr-${data.slug}.png`}>
+              <a
+                className="btn btn-primary"
+                href={qr.qrDataUrl}
+                download={`qr-${data.slug}.${qr.qrDataUrl.startsWith("data:image/svg+xml") ? "svg" : "png"}`}
+              >
                 Unduh QR
               </a>
               <button className="btn btn-secondary" type="button" onClick={() => setQr(null)}>

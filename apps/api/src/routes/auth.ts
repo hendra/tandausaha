@@ -32,12 +32,11 @@ authRoutes.post("/bootstrap", requireAuth, async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as any;
   const workspaceName = String(body.workspaceName ?? "").trim() || `Usaha ${user.name || "Baru"}`;
 
-  const existing = await query<{ id: string }>(
-    `SELECT wm.workspace_id as id FROM workspace_memberships wm WHERE wm.user_id=$1 LIMIT 1`,
-    [user.id],
-  );
-  if (existing.rowCount) {
-    const memberships = await query(
+  const outcome = await withTransaction(async (tx) => {
+    // Serialize concurrent bootstrap calls for the same user so double-mounts cannot create duplicate workspaces.
+    await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [user.id]);
+
+    const existing = await tx.query(
       `SELECT wm.workspace_id as "workspaceId", w.name as "workspaceName", wm.role, w.plan_id as "planId",
               bp.slug as "businessSlug", bp.name as "businessName"
        FROM workspace_memberships wm
@@ -47,10 +46,10 @@ authRoutes.post("/bootstrap", requireAuth, async (c) => {
        ORDER BY w.created_at ASC`,
       [user.id],
     );
-    return c.json({ ok: true, data: { user, workspaces: memberships.rows, created: false } });
-  }
+    if (existing.rowCount) {
+      return { created: false as const, workspaces: existing.rows };
+    }
 
-  const result = await withTransaction(async (tx) => {
     const wsRes = await tx.query(
       `INSERT INTO workspaces (name, plan_id, created_by) VALUES ($1,'free',$2) RETURNING id, name, plan_id as "planId"`,
       [workspaceName, user.id],
@@ -72,11 +71,15 @@ authRoutes.post("/bootstrap", requireAuth, async (c) => {
       `INSERT INTO business_profiles (workspace_id, name, slug, email) VALUES ($1,$2,$3,$4)`,
       [ws.id, workspaceName, slug, user.email],
     );
-    return ws;
+    return { created: true as const, workspace: ws };
   });
 
-  await audit({ actorUserId: user.id, workspaceId: result.id, action: "auth.bootstrap", entityType: "user", entityId: user.id });
-  return c.json({ ok: true, data: { user, workspace: result, created: true } }, 201);
+  if (!outcome.created) {
+    return c.json({ ok: true, data: { user, workspaces: outcome.workspaces, created: false } });
+  }
+
+  await audit({ actorUserId: user.id, workspaceId: outcome.workspace.id, action: "auth.bootstrap", entityType: "user", entityId: user.id });
+  return c.json({ ok: true, data: { user, workspace: outcome.workspace, created: true } }, 201);
 });
 
 // Stateless logout endpoint (Supabase session is cleared client-side).
