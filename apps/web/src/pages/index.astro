@@ -1,7 +1,8 @@
 ---
 export const prerender = true;
 import BaseHead from '../components/BaseHead.astro';
-import Icon, { type IconName } from '../components/Icon.astro';
+import Icon from '../components/Icon.astro';
+import type { IconName } from '../lib/icons';
 import QrPattern from '../components/QrPattern.astro';
 import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 import '../styles/homepage.css';

@@ -124,6 +124,7 @@ adminRoutes.get("/verification-requests", async (c) => {
       contactPhone: r.contact_phone,
       address: r.address,
       websiteOrSocial: r.website_or_social,
+      linkedin: r.linkedin ?? "",
       notes: r.notes,
       reviewNote: r.review_note,
       reviewedAt: r.reviewed_at,

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import Icon, { type IconName } from '../components/Icon.astro';
+import Icon from '../components/Icon.astro';
+import type { IconName } from '../lib/icons';
 import { buildGoogleMapsLink, formatIDR, OPERATING_DAYS } from '@tandausaha/shared';
 import { PUBLIC_API_URL, PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 const { slug } = Astro.params;
@@ -44,15 +45,52 @@ const safeExternalUrl = (value: unknown) => {
   const trimmed = value.trim();
   return /^https?:\/\//i.test(trimmed) ? trimmed : null;
 };
+const normalizeSocialUrl = (
+  value: unknown,
+  platform: 'instagram' | 'facebook' | 'tiktok' | 'linkedin' | 'threads',
+) => {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const direct = safeExternalUrl(trimmed);
+  if (direct) return direct;
+
+  const withHttps = /^([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(trimmed)
+    ? safeExternalUrl(`https://${trimmed}`)
+    : null;
+  if (withHttps) return withHttps;
+
+  const raw = trimmed.replace(/^@/, '').trim();
+  if (!raw) return null;
+  const handle = encodeURIComponent(raw);
+
+  switch (platform) {
+    case 'instagram':
+      return `https://www.instagram.com/${handle}`;
+    case 'facebook':
+      return `https://www.facebook.com/${handle}`;
+    case 'tiktok':
+      return `https://www.tiktok.com/@${handle}`;
+    case 'linkedin': {
+      const lower = raw.toLowerCase();
+      if (lower.startsWith('company/') || lower.startsWith('in/') || lower.startsWith('school/') || lower.startsWith('showcase/')) {
+        return `https://www.linkedin.com/${raw.replace(/^\/+/, '')}`;
+      }
+      return `https://www.linkedin.com/company/${handle}`;
+    }
+    case 'threads':
+      return `https://www.threads.net/@${handle}`;
+  }
+};
 const waToken = wa ? encodeContact(wa) : null;
 const phoneToken = business?.phone ? encodeContact(String(business.phone)) : null;
 const emailToken = business?.email ? encodeContact(String(business.email)) : null;
 const safeWebsite = safeExternalUrl(business?.website);
-const safeLinkedinUrl = safeExternalUrl(business?.linkedin);
-const safeFacebookUrl = safeExternalUrl(business?.facebook);
-const safeInstagramUrl = safeExternalUrl(business?.instagram);
-const safeTiktokUrl = safeExternalUrl(business?.tiktok);
-const safeThreadsUrl = safeExternalUrl(business?.threads);
+const safeLinkedinUrl = normalizeSocialUrl(business?.linkedin, 'linkedin');
+const safeFacebookUrl = normalizeSocialUrl(business?.facebook, 'facebook');
+const safeInstagramUrl = normalizeSocialUrl(business?.instagram, 'instagram');
+const safeTiktokUrl = normalizeSocialUrl(business?.tiktok, 'tiktok');
+const safeThreadsUrl = normalizeSocialUrl(business?.threads, 'threads');
 const verificationLabel =
   business?.verificationBadge === 'documents_reviewed'
     ? 'Dokumen ditinjau TandaUsaha'

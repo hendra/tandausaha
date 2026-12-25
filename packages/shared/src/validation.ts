@@ -163,6 +163,7 @@ export const verificationRequestSchema = z.object({
   contactPhone: z.string().trim().min(6).max(30),
   address: z.string().trim().min(5).max(400),
   websiteOrSocial: z.string().trim().max(200).optional().default(""),
+  linkedin: z.string().trim().max(150).optional().default(""),
   notes: z.string().trim().max(2000).optional().default(""),
   declarationAccepted: z.literal(true, {
     errorMap: () => ({ message: "Anda harus menyetujui pernyataan keaslian data." }),

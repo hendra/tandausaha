@@ -55,8 +55,8 @@ verificationRoutes.post("/", requireWorkspaceMember(["owner", "admin"]), async (
     );
   const bp = await query(`SELECT id FROM business_profiles WHERE workspace_id=$1`, [m.workspaceId]);
   const res = await query(
-    `INSERT INTO verification_requests (workspace_id, business_profile_id, status, business_legal_name, business_type, nib, contact_name, contact_email, contact_phone, address, website_or_social, notes, declaration_accepted_at, submitted_by)
-     VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12) RETURNING *`,
+    `INSERT INTO verification_requests (workspace_id, business_profile_id, status, business_legal_name, business_type, nib, contact_name, contact_email, contact_phone, address, website_or_social, linkedin, notes, declaration_accepted_at, submitted_by)
+     VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now(),$13) RETURNING *`,
     [
       m.workspaceId,
       bp.rows[0]?.id ?? null,
@@ -68,6 +68,7 @@ verificationRoutes.post("/", requireWorkspaceMember(["owner", "admin"]), async (
       d.contactPhone,
       d.address,
       d.websiteOrSocial ?? "",
+      d.linkedin ?? "",
       d.notes ?? "",
       c.get("user")!.id,
     ],
@@ -179,6 +180,7 @@ function mapReq(row: any, docs: any[]) {
     contactPhone: row.contact_phone,
     address: row.address,
     websiteOrSocial: row.website_or_social,
+    linkedin: row.linkedin ?? "",
     notes: row.notes,
     reviewNote: row.review_note,
     reviewedAt: row.reviewed_at,

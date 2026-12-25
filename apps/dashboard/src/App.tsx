@@ -15,6 +15,7 @@ import {
   buildGoogleMapsEmbedUrl,
   buildGoogleMapsLink,
   BUSINESS_CATEGORIES,
+  BUSINESS_ENTITY_TYPES,
   businessProfileSchema,
   catalogItemSchema,
   createDefaultOpeningHoursSchedule,
@@ -38,6 +39,9 @@ import {
   VerifyEmailPage,
 } from "./components/AuthPages";
 import { CreateWorkspaceModal } from "./components/CreateWorkspaceModal";
+
+// WhatsApp feature is intentionally hidden/disabled for now; keep implementation for future re-enable.
+const WHATSAPP_FEATURE_ENABLED = false;
 import { DashIcon, type DashIconName } from "./components/DashIcon";
 
 type User = {
@@ -116,6 +120,9 @@ function StatusBadge({ status }: { status: string }) {
     not_configured: "badge-gray",
     active: "badge-green",
     published: "badge-green",
+    owner: "badge-green",
+    admin: "badge-blue",
+    member: "badge-gray",
   };
   const labels: Record<string, string> = {
     draft: "Draft",
@@ -134,6 +141,9 @@ function StatusBadge({ status }: { status: string }) {
     resolved: "Selesai",
     dismissed: "Diabaikan",
     mock_active: "Mock aktif",
+    owner: "Owner",
+    admin: "Admin",
+    member: "Anggota",
     not_configured: "Belum diatur",
     active: "Aktif",
   };
@@ -266,7 +276,10 @@ function DashboardShell({
     { to: "/pelanggan", label: "Pelanggan", icon: "customers" },
     { to: "/invoice", label: "Invoice", icon: "invoice" },
     { to: "/verifikasi", label: "Verifikasi", icon: "verify" },
-    { to: "/whatsapp", label: "WhatsApp", icon: "whatsapp" },
+    ...(WHATSAPP_FEATURE_ENABLED
+      ? [{ to: "/whatsapp", label: "WhatsApp", icon: "whatsapp" as const }]
+      : []),
+    { to: "/tim", label: "Tim & akses", icon: "team" },
     { to: "/billing", label: "Langganan", icon: "billing" },
     { to: "/profil-saya", label: "Profil saya", icon: "user" },
   ];
@@ -450,9 +463,14 @@ function DashboardShell({
             <Route path="/pelanggan" element={<CustomersPage ws={ws} />} />
             <Route path="/invoice" element={<InvoicesPage ws={ws} />} />
             <Route path="/verifikasi" element={<VerificationPage ws={ws} />} />
-            <Route path="/whatsapp" element={<WhatsAppPage ws={ws} />} />
+            {WHATSAPP_FEATURE_ENABLED ? (
+              <Route path="/whatsapp" element={<WhatsAppPage ws={ws} />} />
+            ) : (
+              <Route path="/whatsapp" element={<Navigate to="/" replace />} />
+            )}
+            <Route path="/tim" element={<TeamPage ws={ws} me={me} />} />
             <Route path="/billing" element={<BillingPage ws={ws} reloadMe={reloadMe} />} />
-            <Route path="/profil-saya" element={<MyProfilePage me={me} reloadMe={reloadMe} />} />
+            <Route path="/profil-saya" element={<MyProfilePage me={me} ws={ws} reloadMe={reloadMe} />} />
             <Route
               path="/admin"
               element={me.user.isPlatformAdmin ? <AdminPage /> : <Navigate to="/" />}
@@ -983,7 +1001,9 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     { label: "Tagline & deskripsi jelas", ok: !!(data.tagline || "").trim() && descLen >= 30 },
     { label: "Kategori & wilayah lengkap", ok: !!(data.category || "").trim() && !!(data.province || "").trim() && !!(data.regency || "").trim() },
     { label: "Jam operasional tercantum", ok: !!effectiveOpeningHours.trim() },
-    { label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 },
+    ...(WHATSAPP_FEATURE_ENABLED
+      ? [{ label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 }]
+      : []),
     { label: "Alamat lengkap", ok: (data.address || "").trim().length > 8 },
     { label: "Foto sampul terpasang", ok: !!data.coverUrl },
     { label: "Logo terpasang", ok: !!data.logoUrl },
@@ -1163,6 +1183,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                     className="mono"
                     value={data.slug || ""}
                     onChange={(e) => set("slug", e.target.value)}
+                    placeholder="nama-usaha-anda"
                     minLength={3}
                     maxLength={63}
                     pattern="[a-z0-9-]+"
@@ -1502,20 +1523,26 @@ function BusinessPage({ ws }: { ws: Workspace }) {
 
             <div className="card card-pad">
               <h3 className="card-title">Kontak &amp; sosial media</h3>
-              <p className="card-sub">Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.</p>
+              <p className="card-sub">
+                {WHATSAPP_FEATURE_ENABLED
+                  ? "Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain."
+                  : "Pastikan pelanggan mudah menghubungi Anda lewat saluran kontak yang tersedia."}
+              </p>
               <div className="form-grid">
-                <Field label="WhatsApp" hint="Format internasional, diawali 62.">
-                  <input
-                    type="tel"
-                    className="mono"
-                    value={data.whatsapp || ""}
-                    onChange={(e) => set("whatsapp", e.target.value)}
-                    placeholder="628xxxxxxxxxx"
-                    maxLength={30}
-                    pattern="[0-9+\-\s]{8,30}"
-                    title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
-                  />
-                </Field>
+                {WHATSAPP_FEATURE_ENABLED && (
+                  <Field label="WhatsApp" hint="Format internasional, diawali 62.">
+                    <input
+                      type="tel"
+                      className="mono"
+                      value={data.whatsapp || ""}
+                      onChange={(e) => set("whatsapp", e.target.value)}
+                      placeholder="628xxxxxxxxxx"
+                      maxLength={30}
+                      pattern="[0-9+\-\s]{8,30}"
+                      title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
+                    />
+                  </Field>
+                )}
                 <Field label="Telepon">
                   <input
                     type="tel"
@@ -1641,7 +1668,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   </p>
                 )}
                 <div className="biz-preview-actions">
-                  {waDigits && (
+                  {WHATSAPP_FEATURE_ENABLED && waDigits && (
                     <a
                       className="btn btn-primary btn-sm"
                       style={{ flex: 1 }}
@@ -1852,6 +1879,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="Nama produk atau jasa"
                 minLength={2}
                 maxLength={120}
                 required
@@ -1861,6 +1889,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Deskripsi singkat (opsional)"
                 maxLength={1000}
               />
             </Field>
@@ -2021,6 +2050,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="Nama pelanggan"
                 minLength={2}
                 maxLength={120}
                 required
@@ -2031,6 +2061,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="nama@contoh.id"
                 maxLength={254}
               />
             </Field>
@@ -2039,6 +2070,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
                 type="tel"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="08xxxxxxxxxx"
                 maxLength={30}
               />
             </Field>
@@ -2046,6 +2078,7 @@ function CustomersPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Alamat pelanggan"
                 maxLength={400}
               />
             </Field>
@@ -2343,6 +2376,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                 <input
                   value={form.customerName}
                   onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+                  placeholder="Nama pelanggan"
                   minLength={2}
                   maxLength={120}
                   required
@@ -2353,6 +2387,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                   type="email"
                   value={form.customerEmail}
                   onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
+                  placeholder="nama@contoh.id"
                   maxLength={254}
                 />
               </Field>
@@ -2360,6 +2395,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                 <input
                   value={form.customerAddress}
                   onChange={(e) => setForm({ ...form, customerAddress: e.target.value })}
+                  placeholder="Alamat pelanggan"
                   maxLength={400}
                 />
               </Field>
@@ -2408,6 +2444,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                   <input
                     value={line.description}
                     onChange={(e) => setLine(i, "description", e.target.value)}
+                    placeholder="Nama produk atau jasa"
                     minLength={1}
                     maxLength={300}
                     required
@@ -2460,6 +2497,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder="Catatan untuk pelanggan (opsional)"
               />
             </Field>
             <div className="form-actions">
@@ -2690,6 +2728,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
     contactPhone: "",
     address: "",
     websiteOrSocial: "",
+    linkedin: "",
     notes: "",
     declarationAccepted: false,
   });
@@ -2764,20 +2803,27 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.businessLegalName}
                 onChange={(e) => setForm({ ...form, businessLegalName: e.target.value })}
+                placeholder="cth. PT Kopi Nusantara Sejahtera"
                 minLength={2}
                 maxLength={160}
                 required
               />
             </Field>
             <Field label="Jenis usaha">
-              <input
+              <select
                 value={form.businessType}
                 onChange={(e) => setForm({ ...form, businessType: e.target.value })}
-                placeholder="UMKM / CV / PT / Perseorangan"
-                minLength={2}
-                maxLength={80}
                 required
-              />
+              >
+                <option value="" disabled>
+                  Pilih jenis usaha...
+                </option>
+                {BUSINESS_ENTITY_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="NIB (Nomor Induk Berusaha)" hint="13 digit angka NIB dari OSS (opsional jika belum ada).">
               <input
@@ -2794,6 +2840,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.contactName}
                 onChange={(e) => setForm({ ...form, contactName: e.target.value })}
+                placeholder="Nama pemilik atau penanggung jawab"
                 minLength={2}
                 maxLength={120}
                 required
@@ -2804,6 +2851,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 type="email"
                 value={form.contactEmail}
                 onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                placeholder="nama@usahaanda.id"
                 maxLength={254}
                 required
               />
@@ -2813,6 +2861,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 type="tel"
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+                placeholder="08xxxxxxxxxx"
                 minLength={6}
                 maxLength={30}
                 required
@@ -2822,22 +2871,33 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Alamat lengkap usaha"
                 minLength={5}
                 maxLength={400}
                 required
               />
             </Field>
-            <Field label="Website/sosial media (opsional)">
+            <Field label="Website (opsional)">
               <input
                 value={form.websiteOrSocial}
                 onChange={(e) => setForm({ ...form, websiteOrSocial: e.target.value })}
+                placeholder="https://usahaanda.id"
                 maxLength={200}
+              />
+            </Field>
+            <Field label="LinkedIn (opsional)">
+              <input
+                value={form.linkedin}
+                onChange={(e) => setForm({ ...form, linkedin: e.target.value })}
+                placeholder="https://linkedin.com/company/..."
+                maxLength={150}
               />
             </Field>
             <Field label="Catatan (opsional)">
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder="Informasi tambahan untuk tim review (opsional)"
                 maxLength={2000}
               />
             </Field>
@@ -3035,6 +3095,7 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
               <input
                 value={newConv.customerName}
                 onChange={(e) => setNewConv({ ...newConv, customerName: e.target.value })}
+                placeholder="Nama pelanggan (opsional)"
                 maxLength={120}
               />
             </Field>
@@ -3139,6 +3200,211 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
             </>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamPage({ ws, me }: { ws: Workspace; me: Me }) {
+  const { data, loading, error, reload } = useAsync<any[]>(
+    () => api(`/api/workspaces/${ws.workspaceId}/members`),
+    [ws.workspaceId],
+  );
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"admin" | "member">("member");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const canManage = ws.role === "owner" || ws.role === "admin";
+  const canChangeRole = ws.role === "owner";
+
+  const addMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    setMsg("");
+    setBusy(true);
+    try {
+      await api(`/api/workspaces/${ws.workspaceId}/members`, {
+        method: "POST",
+        body: JSON.stringify({ email, role }),
+      });
+      setEmail("");
+      setRole("member");
+      setMsg("Anggota berhasil ditambahkan/diperbarui.");
+      await reload();
+    } catch (e) {
+      setErr(getError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeRole = async (userId: string, nextRole: string) => {
+    setErr("");
+    setMsg("");
+    try {
+      await api(`/api/workspaces/${ws.workspaceId}/members/${userId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role: nextRole }),
+      });
+      setMsg("Peran anggota diperbarui.");
+      await reload();
+    } catch (e) {
+      setErr(getError(e));
+    }
+  };
+
+  const removeMember = async (userId: string, label: string) => {
+    setErr("");
+    setMsg("");
+    const ok = window.confirm(`Hapus ${label} dari workspace ini?`);
+    if (!ok) return;
+    try {
+      await api(`/api/workspaces/${ws.workspaceId}/members/${userId}`, { method: "DELETE" });
+      setMsg("Anggota dihapus dari workspace.");
+      await reload();
+    } catch (e) {
+      setErr(getError(e));
+    }
+  };
+
+  const roleLabel = (r: string) => (r === "owner" ? "Owner" : r === "admin" ? "Admin" : "Anggota");
+
+  return (
+    <div className="stack">
+      <div className="page-header">
+        <div>
+          <h2>Tim & akses</h2>
+          <p>Kelola anggota workspace dan hak akses berdasarkan peran.</p>
+        </div>
+      </div>
+      {msg && <div className="alert alert-success">{msg}</div>}
+      {err && <div className="alert alert-error">{err}</div>}
+
+      <div className="grid grid-2">
+        <div className="card card-pad">
+          <h3 className="card-title">Tambah anggota</h3>
+          <p className="card-sub">Undang pengguna yang sudah terdaftar dengan email.</p>
+          {!canManage && (
+            <div className="alert alert-info">Hanya owner/admin yang dapat menambah anggota.</div>
+          )}
+          <form onSubmit={addMember}>
+            <Field label="Email anggota">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@contoh.id"
+                maxLength={254}
+                required
+                disabled={!canManage || busy}
+              />
+            </Field>
+            <Field label="Peran">
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as "admin" | "member")}
+                disabled={!canManage || busy}
+              >
+                <option value="member">Anggota</option>
+                <option value="admin">Admin</option>
+              </select>
+            </Field>
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit" disabled={!canManage || busy}>
+                {busy ? "Menyimpan..." : "Tambah anggota"}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="card card-pad">
+          <h3 className="card-title">Hak akses peran</h3>
+          <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.8, margin: 0 }}>
+            <li><strong>Owner</strong>: akses penuh, kelola tim/peran, hapus workspace.</li>
+            <li><strong>Admin</strong>: kelola data bisnis operasional dan tambah anggota (tanpa ubah peran owner).</li>
+            <li><strong>Anggota</strong>: akses operasional workspace sesuai izin fitur yang tersedia.</li>
+          </ul>
+          <p className="small muted" style={{ marginTop: 12 }}>
+            Batas anggota mengikuti paket workspace saat ini.
+          </p>
+        </div>
+      </div>
+
+      <div className="card card-pad">
+        <h3 className="card-title">Daftar anggota</h3>
+        {loading ? (
+          <p>Memuat...</p>
+        ) : error ? (
+          <div className="alert alert-error">{error}</div>
+        ) : (data ?? []).length === 0 ? (
+          <div className="empty"><h3>Belum ada anggota</h3></div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Email</th>
+                  <th>Peran</th>
+                  <th>Bergabung</th>
+                  <th style={{ textAlign: "right" }}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data ?? []).map((m: any) => {
+                  const isSelf = m.id === me.user.id;
+                  const ownerCount = (data ?? []).filter((x: any) => x.role === "owner").length;
+                  const isLastOwner = m.role === "owner" && ownerCount <= 1;
+                  const canRemoveThis =
+                    canManage && !(m.role === "owner" && ws.role !== "owner") && !isLastOwner;
+                  return (
+                    <tr key={m.id}>
+                      <td style={{ fontWeight: 600, verticalAlign: "middle" }}>
+                        {m.name || "-"}{" "}
+                        {isSelf && <span className="small muted">(Anda)</span>}
+                      </td>
+                      <td className="muted" style={{ verticalAlign: "middle" }}>{m.email}</td>
+                      <td style={{ verticalAlign: "middle" }}>
+                        {canChangeRole ? (
+                          <select
+                            className="tu-select"
+                            value={m.role}
+                            onChange={(e) => void changeRole(m.id, e.target.value)}
+                            disabled={isLastOwner}
+                            aria-label={`Peran ${m.email}`}
+                            style={{ minWidth: 120 }}
+                          >
+                            <option value="owner">Owner</option>
+                            <option value="admin">Admin</option>
+                            <option value="member">Anggota</option>
+                          </select>
+                        ) : (
+                          <StatusBadge status={m.role} />
+                        )}
+                      </td>
+                      <td className="muted" style={{ whiteSpace: "nowrap", verticalAlign: "middle" }}>
+                        {m.joinedAt ? new Date(m.joinedAt).toLocaleDateString("id-ID") : "-"}
+                      </td>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap", verticalAlign: "middle" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={!canRemoveThis}
+                          onClick={() => void removeMember(m.id, m.name || m.email)}
+                          title={!canManage ? "Hanya owner/admin" : isLastOwner ? "Owner terakhir tidak bisa dihapus" : undefined}
+                        >
+                          Hapus
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -3265,7 +3531,9 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
                 <li>{p.limits.maxMembers} anggota</li>
                 <li>{p.limits.maxCatalogItems} item katalog</li>
                 <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
-                <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
+                {WHATSAPP_FEATURE_ENABLED && (
+                  <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
+                )}
                 <li>PDF invoice: {p.limits.invoicePdf ? "Ya" : "Tidak"}</li>
               </ul>
             </div>
@@ -3288,7 +3556,15 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
   );
 }
 
-function MyProfilePage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void> }) {
+function MyProfilePage({
+  me,
+  ws,
+  reloadMe,
+}: {
+  me: Me;
+  ws: Workspace;
+  reloadMe: () => Promise<void>;
+}) {
   const [name, setName] = useState(me.user.name || "");
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
@@ -3299,6 +3575,9 @@ function MyProfilePage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void>
   const [passMsg, setPassMsg] = useState("");
   const [passErr, setPassErr] = useState("");
   const [passBusy, setPassBusy] = useState(false);
+  const [wsDeleteBusy, setWsDeleteBusy] = useState(false);
+  const [wsDeleteErr, setWsDeleteErr] = useState("");
+  const canDeleteWorkspace = me.workspaces.length > 1 && ws.role === "owner";
 
   useEffect(() => {
     setName(me.user.name || "");
@@ -3360,6 +3639,30 @@ function MyProfilePage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void>
       setPassErr(getError(e));
     } finally {
       setPassBusy(false);
+    }
+  };
+
+  const deleteWorkspace = async () => {
+    setWsDeleteErr("");
+    if (!canDeleteWorkspace) return;
+    const label = ws.workspaceName || "workspace ini";
+    const ok = window.confirm(
+      `Hapus workspace "${label}"? Workspace akan dinonaktifkan dan tidak bisa diakses lagi.`,
+    );
+    if (!ok) return;
+    const typed = window.prompt(`Ketik nama workspace untuk konfirmasi penghapusan:\n${label}`);
+    if (typed !== label) {
+      setWsDeleteErr("Nama workspace tidak cocok. Penghapusan dibatalkan.");
+      return;
+    }
+    setWsDeleteBusy(true);
+    try {
+      await api(`/api/workspaces/${ws.workspaceId}`, { method: "DELETE" });
+      await reloadMe();
+    } catch (e) {
+      setWsDeleteErr(getError(e));
+    } finally {
+      setWsDeleteBusy(false);
     }
   };
 
@@ -3437,6 +3740,35 @@ function MyProfilePage({ me, reloadMe }: { me: Me; reloadMe: () => Promise<void>
             </div>
           </form>
         </div>
+      </div>
+
+      <div className="card card-pad">
+        <h3 className="card-title">Workspace</h3>
+        <p className="card-sub">
+          Workspace aktif: <strong>{ws.workspaceName}</strong> ({ws.role})
+        </p>
+        {wsDeleteErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{wsDeleteErr}</div>}
+        {!canDeleteWorkspace && (
+          <div className="alert alert-info" style={{ marginBottom: 12 }}>
+            {me.workspaces.length <= 1
+              ? "Workspace terakhir tidak dapat dihapus."
+              : "Hanya owner yang dapat menghapus workspace ini."}
+          </div>
+        )}
+        <div className="form-actions">
+          <button
+            className="btn btn-secondary"
+            type="button"
+            onClick={() => void deleteWorkspace()}
+            disabled={!canDeleteWorkspace || wsDeleteBusy}
+            style={{ borderColor: "var(--danger, #dc2626)", color: "var(--danger, #dc2626)" }}
+          >
+            {wsDeleteBusy ? "Menghapus..." : "Hapus workspace"}
+          </button>
+        </div>
+        <p className="small muted" style={{ marginTop: 10 }}>
+          Menghapus workspace akan menonaktifkan akses ke workspace ini. Jika Anda hanya memiliki 1 workspace, penghapusan tidak tersedia.
+        </p>
       </div>
     </div>
   );

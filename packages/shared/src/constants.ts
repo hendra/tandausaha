@@ -99,6 +99,20 @@ export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export const BUSINESS_REPORT_STATUSES = ["open", "reviewing", "resolved", "dismissed"] as const;
 export type BusinessReportStatus = (typeof BUSINESS_REPORT_STATUSES)[number];
 
+export const BUSINESS_ENTITY_TYPES = [
+  "Perseorangan",
+  "UMKM",
+  "CV (Commanditaire Vennootschap)",
+  "PT (Perseroan Terbatas)",
+  "PT Perorangan",
+  "Firma",
+  "Koperasi",
+  "Yayasan",
+  "UD (Usaha Dagang)",
+  "Lainnya",
+] as const;
+export type BusinessEntityType = (typeof BUSINESS_ENTITY_TYPES)[number];
+
 export const BUSINESS_CATEGORIES = [
   "Kuliner & F&B",
   "Retail & Toko",

@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { createWorkspaceSchema, normalizeSlug, isReservedSlug } from "@tandausaha/shared";
+import {
+  createWorkspaceSchema,
+  normalizeSlug,
+  isReservedSlug,
+  PLAN_DEFINITIONS,
+  type PlanId,
+} from "@tandausaha/shared";
 import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
 import { query, withTransaction } from "../db/pool.js";
@@ -106,6 +112,31 @@ workspaceRoutes.post(
         { ok: false, error: { message: "Pengguna belum terdaftar. Minta mereka mendaftar dulu." } },
         404,
       );
+
+    const existingMember = await query(
+      `SELECT 1 FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`,
+      [m.workspaceId, target.id],
+    );
+    if (!existingMember.rowCount) {
+      const plan = PLAN_DEFINITIONS[m.planId as PlanId] ?? PLAN_DEFINITIONS.free;
+      const countRes = await query<{ c: number }>(
+        `SELECT COUNT(*)::int as c FROM workspace_memberships WHERE workspace_id=$1`,
+        [m.workspaceId],
+      );
+      const memberCount = countRes.rows[0]?.c ?? 0;
+      if (memberCount >= plan.limits.maxMembers) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              message: `Batas anggota paket ${plan.name} tercapai (${plan.limits.maxMembers}). Upgrade paket untuk menambah anggota.`,
+            },
+          },
+          400,
+        );
+      }
+    }
+
     await query(
       `INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES ($1,$2,$3)
      ON CONFLICT (workspace_id, user_id) DO UPDATE SET role=EXCLUDED.role`,
@@ -163,3 +194,85 @@ workspaceRoutes.patch(
     return c.json({ ok: true, data: { ok: true } });
   },
 );
+
+workspaceRoutes.delete(
+  "/:workspaceId/members/:userId",
+  requireWorkspaceMember(["owner", "admin"]),
+  async (c) => {
+    const m = c.get("membership")!;
+    const userId = c.req.param("userId");
+    const targetRes = await query<{ role: string }>(
+      `SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`,
+      [m.workspaceId, userId],
+    );
+    const target = targetRes.rows[0];
+    if (!target) {
+      return c.json({ ok: false, error: { message: "Anggota tidak ditemukan." } }, 404);
+    }
+
+    if (target.role === "owner" && m.role !== "owner") {
+      return c.json(
+        { ok: false, error: { message: "Hanya owner yang dapat menghapus owner." } },
+        403,
+      );
+    }
+    if (target.role === "owner") {
+      const owners = await query<{ c: number }>(
+        `SELECT COUNT(*)::int as c FROM workspace_memberships WHERE workspace_id=$1 AND role='owner'`,
+        [m.workspaceId],
+      );
+      if ((owners.rows[0]?.c ?? 0) <= 1) {
+        return c.json(
+          { ok: false, error: { message: "Tidak bisa menghapus owner terakhir." } },
+          400,
+        );
+      }
+    }
+
+    await query(`DELETE FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [
+      m.workspaceId,
+      userId,
+    ]);
+    await audit({
+      actorUserId: c.get("user")!.id,
+      workspaceId: m.workspaceId,
+      action: "workspace.member.remove",
+      entityType: "membership",
+      entityId: userId,
+      metadata: { role: target.role },
+    });
+    return c.json({ ok: true, data: { ok: true } });
+  },
+);
+
+workspaceRoutes.delete("/:workspaceId", requireWorkspaceMember(["owner"]), async (c) => {
+  const m = c.get("membership")!;
+  const user = c.get("user")!;
+  const countRes = await query<{ c: number }>(
+    `SELECT COUNT(*)::int as c
+     FROM workspace_memberships wm
+     JOIN workspaces w ON w.id = wm.workspace_id
+     WHERE wm.user_id = $1 AND w.deleted_at IS NULL`,
+    [user.id],
+  );
+  const workspaceCount = countRes.rows[0]?.c ?? 0;
+  if (workspaceCount <= 1) {
+    return c.json(
+      { ok: false, error: { message: "Workspace terakhir tidak dapat dihapus." } },
+      400,
+    );
+  }
+
+  await query(
+    `UPDATE workspaces SET deleted_at=now(), updated_at=now() WHERE id=$1 AND deleted_at IS NULL`,
+    [m.workspaceId],
+  );
+  await audit({
+    actorUserId: user.id,
+    workspaceId: m.workspaceId,
+    action: "workspace.delete",
+    entityType: "workspace",
+    entityId: m.workspaceId,
+  });
+  return c.json({ ok: true, data: { deleted: true } });
+});
