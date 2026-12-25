@@ -10,6 +10,7 @@ dist/
 *.log
 .DS_Store
 coverage/
+.turbo/
 .vite/
 *.tsbuildinfo
 pnpm-debug.log*
