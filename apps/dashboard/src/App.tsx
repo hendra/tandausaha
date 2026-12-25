@@ -1057,7 +1057,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   {data.logoUrl ? "Ganti logo" : "Unggah logo"}
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     style={{ display: "none" }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -1089,7 +1089,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   {data.coverUrl ? "Ganti cover" : "Unggah cover"}
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     style={{ display: "none" }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -1946,7 +1946,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
                         Foto
                         <input
                           type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
                           style={{ display: "none" }}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
