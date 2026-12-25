@@ -4,17 +4,18 @@ compatibility_date = "2026-03-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-NODE_ENV = "production"
 APP_ENV = "production"
+CORS_ORIGINS = "https://tandausaha-web.nicholash3ndra.workers.dev, https://tandausaha-dashboard.nicholash3ndra.workers.dev, tandausaha.id, app.tandausaha.id"
+NODE_ENV = "production"
 STORAGE_DRIVER = "tigris"
+SUPABASE_URL = "https://jnppasyqvjrjuvritrxh.supabase.co"
+TIGRIS_BUCKET = "tandausaha"
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
 # Set real values via `wrangler secret put` / dashboard / CI secrets.
-# SUPABASE_URL =
 # SUPABASE_ANON_KEY =
 # SUPABASE_SERVICE_ROLE_KEY =
 # DATABASE_URL =  (pooled Supabase/Hyperdrive connection string)
-# TIGRIS_ENDPOINT =
-# TIGRIS_BUCKET =
 # TIGRIS_ACCESS_KEY_ID =
 # TIGRIS_SECRET_ACCESS_KEY =
 
