@@ -4,6 +4,7 @@ compatibility_date = "2026-03-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
+API_BASE_URL = "https://tandausaha-api.nicholash3ndra.workers.dev"
 APP_BASE_URL = "https://tandausaha-web.nicholash3ndra.workers.dev"
 APP_ENV = "production"
 CORS_ORIGINS = "https://tandausaha-web.nicholash3ndra.workers.dev, https://tandausaha-dashboard.nicholash3ndra.workers.dev, https://tandausaha.id, https://app.tandausaha.id"

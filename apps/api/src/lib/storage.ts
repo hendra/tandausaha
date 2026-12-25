@@ -13,6 +13,7 @@ export type StoredFile = {
 
 export interface StorageProvider {
   putObject(args: { key: string; body: Uint8Array; contentType: string; cacheControl?: string; isPublic?: boolean }): Promise<void>;
+  getObject(key: string): Promise<{ body: Uint8Array; contentType: string } | null>;
   getSignedDownloadUrl(args: { key: string; expiresInSeconds?: number }): Promise<string>;
   getPublicUrl(key: string): string | null;
   deleteObject(key: string): Promise<void>;
@@ -63,6 +64,18 @@ class S3StorageProvider implements StorageProvider {
     // Public/private access is controlled by bucket policy + which URL we expose. We never mint public URLs for private objects.
     void args.isPublic;
   }
+  async getObject(key: string): Promise<{ body: Uint8Array; contentType: string } | null> {
+    const safe = sanitizeStorageKey(key);
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: safe }));
+      if (!res.Body) return null;
+      const body = await res.Body.transformToByteArray();
+      return { body, contentType: res.ContentType || "application/octet-stream" };
+    } catch (err: any) {
+      if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) return null;
+      throw err;
+    }
+  }
   async getSignedDownloadUrl(args: { key: string; expiresInSeconds?: number }): Promise<string> {
     const key = sanitizeStorageKey(args.key);
     const cmd = new GetObjectCommand({ Bucket: this.bucket, Key: key });
@@ -70,8 +83,9 @@ class S3StorageProvider implements StorageProvider {
   }
   getPublicUrl(key: string): string | null {
     const safe = sanitizeStorageKey(key);
-    if (!this.publicBaseUrl) return null;
-    return `${this.publicBaseUrl}/${safe.split("/").map(encodeURIComponent).join("/")}`;
+    const encoded = safe.split("/").map(encodeURIComponent).join("/");
+    const base = this.publicBaseUrl || `${config.apiBaseUrl.replace(/\/$/, "")}/api/public/media`;
+    return `${base}/${encoded}`;
   }
   async deleteObject(key: string): Promise<void> {
     const safe = sanitizeStorageKey(key);
@@ -96,6 +110,19 @@ class LocalDiskStorageProvider implements StorageProvider {
     await fs.mkdir(path.dirname(full), { recursive: true });
     await fs.writeFile(full, args.body);
     void args.contentType;
+  }
+  async getObject(key: string): Promise<{ body: Uint8Array; contentType: string } | null> {
+    const fs = await import("node:fs/promises");
+    const full = await this.resolve(key);
+    try {
+      const buf = await fs.readFile(full);
+      const ext = full.split(".").pop()?.toLowerCase() ?? "";
+      const mimeMap: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf" };
+      return { body: new Uint8Array(buf), contentType: mimeMap[ext] ?? "application/octet-stream" };
+    } catch (err: any) {
+      if (err?.code === "ENOENT") return null;
+      throw err;
+    }
   }
   async getSignedDownloadUrl(args: { key: string; expiresInSeconds?: number }): Promise<string> {
     // Local dev only: authorized app route serves the file; this is NOT a cryptographic signed URL.
@@ -188,6 +215,10 @@ export async function saveUpload(file: File, prefix: string, opts?: { isPublic?:
   return { key, url, mimeType: file.type, size: file.size, originalName: sanitizeName(file.name) };
 }
 
+export async function getObject(key: string): Promise<{ body: Uint8Array; contentType: string } | null> {
+  return getStorageProvider().getObject(key);
+}
+
 export async function getSignedDownloadUrl(key: string, expiresInSeconds = 300): Promise<string> {
   return getStorageProvider().getSignedDownloadUrl({ key, expiresInSeconds });
 }
@@ -216,6 +247,7 @@ export function createMemoryStorageProvider(): StorageProvider & { objects: Map<
   return {
     objects,
     async putObject(args) { objects.set(sanitizeStorageKey(args.key), { body: args.body, contentType: args.contentType }); },
+    async getObject(key) { return objects.get(sanitizeStorageKey(key)) ?? null; },
     async getSignedDownloadUrl({ key }) { const safe = sanitizeStorageKey(key); if (!objects.has(safe)) throw new Error("not found"); return `https://signed.local/${encodeURIComponent(safe)}?exp=300`; },
     getPublicUrl(key) { return `https://public.local/${sanitizeStorageKey(key)}`; },
     async deleteObject(key) { objects.delete(sanitizeStorageKey(key)); },

@@ -35,6 +35,10 @@ export const createWorkspaceSchema = z.object({
   name: workspaceNameSchema,
 });
 
+export const updateWorkspaceSchema = z.object({
+  name: workspaceNameSchema,
+});
+
 export const updateMyProfileSchema = z.object({
   name: nameSchema,
 });

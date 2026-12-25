@@ -77,7 +77,7 @@ catalogRoutes.post("/:itemId/image", requireWorkspaceMember(["owner", "admin"]),
       { ok: false, error: { message: "Gambar tidak valid (jpg/png/webp/gif, maks 5MB)." } },
       400,
     );
-  const stored = await saveUpload(file, `workspaces/${m.workspaceId}/catalog`);
+  const stored = await saveUpload(file, `workspaces/${m.workspaceId}/catalog`, { isPublic: true });
   const res = await query(
     `UPDATE catalog_items SET image_key=$1, image_url=$2, updated_at=now() WHERE id=$3 AND workspace_id=$4 RETURNING *`,
     [stored.key, stored.url, itemId, m.workspaceId],

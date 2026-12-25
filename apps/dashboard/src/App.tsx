@@ -27,6 +27,7 @@ import {
   OPERATING_TIME_OPTIONS,
   passwordSchema,
   updateMyProfileSchema,
+  updateWorkspaceSchema,
   verificationRequestSchema,
   type OpeningHoursSchedule,
   type OperatingDayKey,
@@ -1001,9 +1002,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     { label: "Tagline & deskripsi jelas", ok: !!(data.tagline || "").trim() && descLen >= 30 },
     { label: "Kategori & wilayah lengkap", ok: !!(data.category || "").trim() && !!(data.province || "").trim() && !!(data.regency || "").trim() },
     { label: "Jam operasional tercantum", ok: !!effectiveOpeningHours.trim() },
-    ...(WHATSAPP_FEATURE_ENABLED
-      ? [{ label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 }]
-      : []),
+    { label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 },
     { label: "Alamat lengkap", ok: (data.address || "").trim().length > 8 },
     { label: "Foto sampul terpasang", ok: !!data.coverUrl },
     { label: "Logo terpasang", ok: !!data.logoUrl },
@@ -1524,25 +1523,21 @@ function BusinessPage({ ws }: { ws: Workspace }) {
             <div className="card card-pad">
               <h3 className="card-title">Kontak &amp; sosial media</h3>
               <p className="card-sub">
-                {WHATSAPP_FEATURE_ENABLED
-                  ? "Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain."
-                  : "Pastikan pelanggan mudah menghubungi Anda lewat saluran kontak yang tersedia."}
+                Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.
               </p>
               <div className="form-grid">
-                {WHATSAPP_FEATURE_ENABLED && (
-                  <Field label="WhatsApp" hint="Format internasional, diawali 62.">
-                    <input
-                      type="tel"
-                      className="mono"
-                      value={data.whatsapp || ""}
-                      onChange={(e) => set("whatsapp", e.target.value)}
-                      placeholder="628xxxxxxxxxx"
-                      maxLength={30}
-                      pattern="[0-9+\-\s]{8,30}"
-                      title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
-                    />
-                  </Field>
-                )}
+                <Field label="WhatsApp" hint="Format internasional, diawali 62.">
+                  <input
+                    type="tel"
+                    className="mono"
+                    value={data.whatsapp || ""}
+                    onChange={(e) => set("whatsapp", e.target.value)}
+                    placeholder="628xxxxxxxxxx"
+                    maxLength={30}
+                    pattern="[0-9+\-\s]{8,30}"
+                    title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
+                  />
+                </Field>
                 <Field label="Telepon">
                   <input
                     type="tel"
@@ -1668,7 +1663,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   </p>
                 )}
                 <div className="biz-preview-actions">
-                  {WHATSAPP_FEATURE_ENABLED && waDigits && (
+                  {waDigits && (
                     <a
                       className="btn btn-primary btn-sm"
                       style={{ flex: 1 }}
@@ -3575,13 +3570,27 @@ function MyProfilePage({
   const [passMsg, setPassMsg] = useState("");
   const [passErr, setPassErr] = useState("");
   const [passBusy, setPassBusy] = useState(false);
+  const [wsName, setWsName] = useState(ws.workspaceName || "");
+  const [wsRenameBusy, setWsRenameBusy] = useState(false);
+  const [wsRenameMsg, setWsRenameMsg] = useState("");
+  const [wsRenameErr, setWsRenameErr] = useState("");
   const [wsDeleteBusy, setWsDeleteBusy] = useState(false);
   const [wsDeleteErr, setWsDeleteErr] = useState("");
+  const canRenameWorkspace = ws.role === "owner" || ws.role === "admin";
   const canDeleteWorkspace = me.workspaces.length > 1 && ws.role === "owner";
 
   useEffect(() => {
     setName(me.user.name || "");
   }, [me.user.name]);
+
+  useEffect(() => {
+    setWsName(ws.workspaceName || "");
+  }, [ws.workspaceId, ws.workspaceName]);
+
+  useEffect(() => {
+    setWsRenameMsg("");
+    setWsRenameErr("");
+  }, [ws.workspaceId]);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3639,6 +3648,31 @@ function MyProfilePage({
       setPassErr(getError(e));
     } finally {
       setPassBusy(false);
+    }
+  };
+
+  const renameWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWsRenameErr("");
+    setWsRenameMsg("");
+    if (!canRenameWorkspace) return;
+    const check = updateWorkspaceSchema.safeParse({ name: wsName });
+    if (!check.success) {
+      setWsRenameErr(check.error.issues[0]?.message ?? "Nama workspace tidak valid.");
+      return;
+    }
+    setWsRenameBusy(true);
+    try {
+      await api(`/api/workspaces/${ws.workspaceId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: check.data.name }),
+      });
+      await reloadMe();
+      setWsRenameMsg("Nama workspace berhasil diperbarui.");
+    } catch (e) {
+      setWsRenameErr(getError(e));
+    } finally {
+      setWsRenameBusy(false);
     }
   };
 
@@ -3747,6 +3781,35 @@ function MyProfilePage({
         <p className="card-sub">
           Workspace aktif: <strong>{ws.workspaceName}</strong> ({ws.role})
         </p>
+        {wsRenameMsg && <div className="alert alert-success" style={{ marginBottom: 12 }}>{wsRenameMsg}</div>}
+        {wsRenameErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{wsRenameErr}</div>}
+        <form onSubmit={renameWorkspace} className="stack" style={{ gap: 14, marginBottom: 20 }}>
+          <Field label="Nama workspace">
+            <input
+              value={wsName}
+              onChange={(e) => setWsName(e.target.value)}
+              minLength={2}
+              maxLength={100}
+              disabled={!canRenameWorkspace || wsRenameBusy}
+              required
+            />
+          </Field>
+          {!canRenameWorkspace && (
+            <div className="alert alert-info">
+              Hanya owner atau admin yang dapat mengubah nama workspace ini.
+            </div>
+          )}
+          <div className="form-actions">
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={!canRenameWorkspace || wsRenameBusy || wsName.trim() === ws.workspaceName}
+            >
+              {wsRenameBusy ? "Menyimpan..." : "Simpan nama workspace"}
+            </button>
+          </div>
+        </form>
+        <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "0 0 16px" }} />
         {wsDeleteErr && <div className="alert alert-error" style={{ marginBottom: 12 }}>{wsDeleteErr}</div>}
         {!canDeleteWorkspace && (
           <div className="alert alert-info" style={{ marginBottom: 12 }}>

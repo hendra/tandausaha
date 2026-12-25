@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   createWorkspaceSchema,
+  updateWorkspaceSchema,
   normalizeSlug,
   isReservedSlug,
   PLAN_DEFINITIONS,
@@ -242,6 +243,35 @@ workspaceRoutes.delete(
       metadata: { role: target.role },
     });
     return c.json({ ok: true, data: { ok: true } });
+  },
+);
+
+workspaceRoutes.patch(
+  "/:workspaceId",
+  requireWorkspaceMember(["owner", "admin"]),
+  zValidator("json", updateWorkspaceSchema),
+  async (c) => {
+    const m = c.get("membership")!;
+    const user = c.get("user")!;
+    const { name } = c.req.valid("json");
+    const res = await query<{ id: string; name: string; planId: string }>(
+      `UPDATE workspaces SET name=$1, updated_at=now()
+       WHERE id=$2 AND deleted_at IS NULL
+       RETURNING id, name, plan_id as "planId"`,
+      [name, m.workspaceId],
+    );
+    if (!res.rowCount) {
+      return c.json({ ok: false, error: { message: "Workspace tidak ditemukan." } }, 404);
+    }
+    await audit({
+      actorUserId: user.id,
+      workspaceId: m.workspaceId,
+      action: "workspace.rename",
+      entityType: "workspace",
+      entityId: m.workspaceId,
+      metadata: { name },
+    });
+    return c.json({ ok: true, data: res.rows[0] });
   },
 );
 

@@ -4,9 +4,39 @@ import { reportSchema } from "@tandausaha/shared";
 import { config } from "../config.js";
 import { sha256 } from "../lib/crypto.js";
 import { query } from "../db/pool.js";
+import { getObject, sanitizeStorageKey } from "../lib/storage.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
 export const publicRoutes = new Hono();
+
+const PUBLIC_MEDIA_KEY_RE = /^workspaces\/[a-zA-Z0-9_-]+\/(logo|cover|catalog)\/[a-zA-Z0-9._-]+$/;
+
+publicRoutes.get("/media/*", async (c) => {
+  const raw = c.req.path.replace(/^\/api\/public\/media\//, "");
+  let key: string;
+  try {
+    const decoded = raw.split("/").map((seg) => decodeURIComponent(seg)).join("/");
+    key = sanitizeStorageKey(decoded);
+  } catch {
+    return c.json({ ok: false, error: { message: "Media tidak valid." } }, 400);
+  }
+  if (!PUBLIC_MEDIA_KEY_RE.test(key)) {
+    return c.json({ ok: false, error: { message: "Media tidak ditemukan." } }, 404);
+  }
+  const obj = await getObject(key);
+  if (!obj) {
+    return c.json({ ok: false, error: { message: "Media tidak ditemukan." } }, 404);
+  }
+  return new Response(new Uint8Array(obj.body), {
+    status: 200,
+    headers: {
+      "Content-Type": obj.contentType,
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
 
 async function proxyRegion(c: any, path: string, errorMessage: string) {
   try {
