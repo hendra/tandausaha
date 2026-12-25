@@ -35,3 +35,7 @@ let _verifyOverride: ((token: string) => Promise<SupabaseAuthUser | null>) | nul
 export function setSupabaseTokenVerifierForTests(fn: ((token: string) => Promise<SupabaseAuthUser | null>) | null) {
   _verifyOverride = fn;
 }
+
+export function hasSupabaseTokenVerifierOverride(): boolean {
+  return _verifyOverride !== null;
+}

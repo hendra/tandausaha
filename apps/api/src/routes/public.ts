@@ -37,7 +37,8 @@ publicRoutes.get("/directory", async (c) => {
   }
   params.push(limit, offset);
   const sql = `SELECT bp.name, bp.slug, bp.description, bp.category, bp.location, bp.logo_url, bp.verification_badge,
-                      (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount"
+                      (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount",
+                      COUNT(*) OVER()::int as "_total"
                FROM business_profiles bp
                JOIN workspaces w ON w.id = bp.workspace_id
                WHERE ${where.join(" AND ")}
@@ -45,11 +46,15 @@ publicRoutes.get("/directory", async (c) => {
                LIMIT $${i} OFFSET $${i + 1}`;
   const res = await query(sql, params);
 
-  const countParams = params.slice(0, -2);
-  const countSql = `SELECT COUNT(*)::int as total FROM business_profiles bp JOIN workspaces w ON w.id=bp.workspace_id WHERE ${where.join(" AND ")}`;
-  const countRes = await query<{ total: number }>(countSql, countParams);
-  const total = countRes.rows[0]?.total ?? 0;
+  let total = (res.rows[0] as any)?._total ?? 0;
+  if (res.rows.length === 0 && page > 1) {
+    const countParams = params.slice(0, -2);
+    const countSql = `SELECT COUNT(*)::int as total FROM business_profiles bp JOIN workspaces w ON w.id=bp.workspace_id WHERE ${where.join(" AND ")}`;
+    const countRes = await query<{ total: number }>(countSql, countParams);
+    total = countRes.rows[0]?.total ?? 0;
+  }
 
+  c.header("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
   return c.json({
     ok: true,
     data: {
@@ -95,6 +100,7 @@ publicRoutes.get("/business/:slug", async (c) => {
     [row.workspace_id],
   );
 
+  c.header("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300");
   return c.json({
     ok: true,
     data: {
@@ -167,6 +173,7 @@ publicRoutes.get("/sitemap-businesses", async (c) => {
      WHERE bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL
      ORDER BY bp.updated_at DESC LIMIT 5000`,
   );
+  c.header("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1800");
   return c.json({
     ok: true,
     data: res.rows.map((r) => ({ slug: r.slug, updatedAt: r.updated_at })),
@@ -204,6 +211,7 @@ publicRoutes.get("/invoice/:token", async (c) => {
     `SELECT amount_minor, paid_at, method, note FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at ASC`,
     [invoice.id],
   );
+  c.header("Cache-Control", "private, no-store");
   return c.json({ ok: true, data: mapPublicInvoice(invoice, lines.rows, payments.rows) });
 });
 

@@ -36,22 +36,17 @@ app.use("*", async (c, next) => {
   // Webhooks are server-to-server and verified by signature.
   if (c.req.path.startsWith("/api/webhooks/")) return next();
   const origin = c.req.header("origin");
-  if (!origin) {
-    // Non-browser clients may omit Origin; allow when using Bearer auth or no browser creds.
-    const hasBearer = (c.req.header("authorization") ?? "").toLowerCase().startsWith("bearer ");
-    if (!hasBearer) {
-      // allow non-browser JSON clients without auth; protected routes still require auth
-      return next();
-    }
-    return next();
-  }
+  if (!origin) return next();
   if (!config.corsOrigins.includes(origin)) {
     return c.json({ ok: false, error: { message: "Origin tidak diizinkan." } }, 403);
   }
   return next();
 });
 
-app.use("*", authMiddleware);
+// Only authenticate routes that use session/user context.
+app.use("/api/auth/*", authMiddleware);
+app.use("/api/workspaces/*", authMiddleware);
+app.use("/api/admin/*", authMiddleware);
 
 app.get("/health", (c) => c.json({ ok: true, data: { status: "ok", service: "tandausaha-api" } }));
 app.get("/ready", async (c) => {

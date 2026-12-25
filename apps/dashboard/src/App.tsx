@@ -6,11 +6,26 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useSearchParams,
 } from "react-router-dom";
-import { api, getError } from "./api";
-import { supabase, requireSupabase } from "./lib/supabase";
-import { formatIDR } from "@tandausaha/shared";
+import { api, getError, openApiBlob } from "./api";
+import { optimizeImageFile } from "./lib/image-optimize";
+import { supabase } from "./lib/supabase";
+import {
+  businessProfileSchema,
+  catalogItemSchema,
+  customerSchema,
+  formatIDR,
+  invoiceSchema,
+  verificationRequestSchema,
+} from "@tandausaha/shared";
+import {
+  AuthLoading,
+  AuthPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  VerifyEmailPage,
+} from "./components/AuthPages";
+import { DashIcon, type DashIconName } from "./components/DashIcon";
 
 type User = {
   id: string;
@@ -88,7 +103,26 @@ function StatusBadge({ status }: { status: string }) {
     not_configured: "badge-gray",
     active: "badge-green",
   };
-  return <span className={`badge ${map[status] ?? "badge-gray"}`}>{status}</span>;
+  const labels: Record<string, string> = {
+    draft: "Draft",
+    issued: "Terbit",
+    partially_paid: "Sebagian",
+    paid: "Lunas",
+    overdue: "Jatuh tempo",
+    void: "Void",
+    pending: "Menunggu",
+    approved: "Disetujui",
+    rejected: "Ditolak",
+    revoked: "Dicabut",
+    open: "Terbuka",
+    reviewing: "Ditinjau",
+    resolved: "Selesai",
+    dismissed: "Diabaikan",
+    mock_active: "Mock aktif",
+    not_configured: "Belum diatur",
+    active: "Aktif",
+  };
+  return <span className={`badge ${map[status] ?? "badge-gray"}`}>{labels[status] ?? status}</span>;
 }
 
 export function App() {
@@ -137,12 +171,7 @@ export function App() {
     navigate("/masuk");
   };
 
-  if (loading)
-    return (
-      <div className="auth-wrap">
-        <div className="card card-pad">Memuat...</div>
-      </div>
-    );
+  if (loading) return <AuthLoading />;
 
   const authProps = {
     onAuthed: async () => {
@@ -187,247 +216,6 @@ export function App() {
   );
 }
 
-function AuthPage({
-  mode,
-  onAuthed,
-}: {
-  mode: "login" | "register";
-  onAuthed: () => Promise<void>;
-}) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [workspaceName, setWorkspaceName] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const sb = requireSupabase();
-      if (mode === "register") {
-        const { error: err } = await sb.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { name },
-            emailRedirectTo: `${window.location.origin}/verifikasi-email`,
-          },
-        });
-        if (err) throw err;
-        // If email confirmation is enabled, session may be null until verified.
-        const { data: sess } = await sb.auth.getSession();
-        if (sess.session) {
-          await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({ workspaceName: workspaceName || undefined, name }) });
-          await onAuthed();
-        } else {
-          setError("");
-          alert("Cek email Anda untuk verifikasi, lalu masuk.");
-        }
-      } else {
-        const { error: err } = await sb.auth.signInWithPassword({ email, password });
-        if (err) throw err;
-        await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({}) });
-        await onAuthed();
-      }
-    } catch (err) {
-      setError(getError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="auth-wrap">
-      <div className="card card-pad auth-card">
-        <div className="auth-brand">
-          <div className="brand-mark" style={{ margin: "0 auto" }}>
-            T
-          </div>
-          <h1>TandaUsaha</h1>
-          <p>Identitas digital untuk usaha Anda.</p>
-        </div>
-        <h2 style={{ marginTop: 0 }}>{mode === "login" ? "Masuk" : "Buat akun"}</h2>
-        {error && <div className="alert alert-error">{error}</div>}
-        <form onSubmit={submit}>
-          {mode === "register" && (
-            <Field label="Nama lengkap">
-              <input value={name} onChange={(e) => setName(e.target.value)} required />
-            </Field>
-          )}
-          {mode === "register" && (
-            <Field label="Nama usaha / workspace" hint="Bisa diubah nanti.">
-              <input
-                value={workspaceName}
-                onChange={(e) => setWorkspaceName(e.target.value)}
-                placeholder="Contoh: Kopi Nusantara"
-              />
-            </Field>
-          )}
-          <Field label="Email">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </Field>
-          <Field label="Kata sandi">
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          <div className="form-actions">
-            <button className="btn btn-primary" disabled={busy} type="submit">
-              {busy ? "Memproses..." : mode === "login" ? "Masuk" : "Daftar"}
-            </button>
-          </div>
-        </form>
-        <p className="small muted" style={{ marginTop: 16 }}>
-          {mode === "login" ? (
-            <>
-              Belum punya akun? <Link to="/daftar">Daftar</Link> ·{" "}
-              <Link to="/lupa-password">Lupa kata sandi</Link>
-            </>
-          ) : (
-            <>
-              Sudah punya akun? <Link to="/masuk">Masuk</Link>
-            </>
-          )}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
-  return (
-    <div className="auth-wrap">
-      <div className="card card-pad auth-card">
-        <h2 style={{ marginTop: 0 }}>Lupa kata sandi</h2>
-        {msg && <div className="alert alert-success">{msg}</div>}
-        {error && <div className="alert alert-error">{error}</div>}
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError("");
-            try {
-              const sb = requireSupabase();
-              const { error: err } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
-              if (err) throw err;
-              setMsg("Jika email terdaftar, tautan reset telah dikirim.");
-            } catch (err) {
-              setError(getError(err));
-            }
-          }}
-        >
-          <Field label="Email">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </Field>
-          <div className="form-actions">
-            <button className="btn btn-primary">Kirim tautan reset</button>
-            <Link className="btn btn-secondary" to="/masuk">
-              Kembali
-            </Link>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function ResetPasswordPage() {
-  const [sp] = useSearchParams();
-  const token = sp.get("token") ?? "";
-  const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
-  return (
-    <div className="auth-wrap">
-      <div className="card card-pad auth-card">
-        <h2 style={{ marginTop: 0 }}>Reset kata sandi</h2>
-        {msg && (
-          <div className="alert alert-success">
-            {msg} <Link to="/masuk">Masuk</Link>
-          </div>
-        )}
-        {error && <div className="alert alert-error">{error}</div>}
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError("");
-            try {
-              const sb = requireSupabase();
-              // Supabase recovery flow sets session from URL; then we update password.
-              const { error: err } = await sb.auth.updateUser({ password });
-              if (err) throw err;
-              setMsg("Kata sandi berhasil diubah.");
-            } catch (err) {
-              setError(getError(err));
-            }
-          }}
-        >
-          <Field label="Kata sandi baru">
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          <div className="form-actions">
-            <button className="btn btn-primary">Simpan kata sandi</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function VerifyEmailPage({ onDone }: { onDone: () => Promise<void> }) {
-  const [msg, setMsg] = useState("Memproses verifikasi...");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    (async () => {
-      try {
-        const sb = requireSupabase();
-        // Supabase handles the confirmation token/code from URL (detectSessionInUrl).
-        const { data } = await sb.auth.getSession();
-        if (!data.session) {
-          // Try exchanging code (PKCE) if present
-          const url = new URL(window.location.href);
-          const code = url.searchParams.get("code");
-          if (code) {
-            const { error: err } = await sb.auth.exchangeCodeForSession(code);
-            if (err) throw err;
-          }
-        }
-        await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({}) });
-        setMsg("Email berhasil diverifikasi. Anda bisa masuk ke dashboard.");
-        await onDone();
-      } catch (e) {
-        setError(getError(e));
-        setMsg("");
-      }
-    })();
-  }, []);
-  return (
-    <div className="auth-wrap">
-      <div className="card card-pad auth-card">
-        <h2 style={{ marginTop: 0 }}>Verifikasi email</h2>
-        {msg && <div className="alert alert-success">{msg}</div>}
-        {error && <div className="alert alert-error">{error}</div>}
-        <Link className="btn btn-secondary" to="/">
-          Ke dashboard
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 function DashboardShell({
   me,
   ws,
@@ -441,36 +229,44 @@ function DashboardShell({
   onLogout: () => void;
   reloadMe: () => Promise<void>;
 }) {
-  const nav = [
-    { to: "/", label: "Ringkasan" },
-    { to: "/profil-bisnis", label: "Profil bisnis" },
-    { to: "/katalog", label: "Katalog" },
-    { to: "/pelanggan", label: "Pelanggan" },
-    { to: "/invoice", label: "Invoice" },
-    { to: "/verifikasi", label: "Verifikasi" },
-    { to: "/whatsapp", label: "WhatsApp" },
-    { to: "/billing", label: "Langganan" },
+  const nav: { to: string; label: string; icon: DashIconName }[] = [
+    { to: "/", label: "Ringkasan", icon: "overview" },
+    { to: "/profil-bisnis", label: "Profil bisnis", icon: "store" },
+    { to: "/katalog", label: "Katalog", icon: "catalog" },
+    { to: "/pelanggan", label: "Pelanggan", icon: "customers" },
+    { to: "/invoice", label: "Invoice", icon: "invoice" },
+    { to: "/verifikasi", label: "Verifikasi", icon: "verify" },
+    { to: "/whatsapp", label: "WhatsApp", icon: "whatsapp" },
+    { to: "/billing", label: "Langganan", icon: "billing" },
   ];
   const loc = useLocation();
+  const isNavActive = (to: string) =>
+    loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
+  const initial = (me.user.name?.trim()[0] || me.user.email?.[0] || "U").toUpperCase();
   return (
     <div className="shell">
       <aside className="sidebar">
+        <div aria-hidden="true" className="sidebar-glow-tl" />
+        <div aria-hidden="true" className="sidebar-glow-br" />
         <div className="brand">
-          <div className="brand-mark">T</div>
+          <div className="brand-mark">
+            T
+            <span aria-hidden="true" className="brand-dot" />
+          </div>
           <div>
             <div className="brand-name">TandaUsaha</div>
             <span className="brand-tag">Dashboard usaha</span>
           </div>
         </div>
-        <div style={{ padding: "0 8px 8px" }}>
-          <div className="small" style={{ color: "#a8b8ae", marginBottom: 6 }}>
+        <div className="ws-box">
+          <label className="ws-label" htmlFor="ws-select">
             Workspace aktif
-          </div>
+          </label>
           <select
+            id="ws-select"
             className="ws-select"
             value={ws.workspaceId}
             onChange={(e) => setWorkspaceId(e.target.value)}
-            style={{ width: "100%" }}
           >
             {me.workspaces.map((w) => (
               <option key={w.workspaceId} value={w.workspaceId}>
@@ -481,12 +277,9 @@ function DashboardShell({
         </div>
         <div className="nav-group">Menu</div>
         {nav.map((n) => (
-          <Link
-            key={n.to}
-            to={n.to}
-            className={`nav-item ${loc.pathname === n.to || (n.to !== "/" && loc.pathname.startsWith(n.to)) ? "active" : ""}`}
-          >
-            {n.label}
+          <Link key={n.to} to={n.to} className={`nav-item ${isNavActive(n.to) ? "active" : ""}`}>
+            <DashIcon name={n.icon} size={17} />
+            <span>{n.label}</span>
           </Link>
         ))}
         {me.user.isPlatformAdmin && (
@@ -496,24 +289,92 @@ function DashboardShell({
               to="/admin"
               className={`nav-item ${loc.pathname.startsWith("/admin") ? "active" : ""}`}
             >
-              Admin platform
+              <DashIcon name="admin" size={17} />
+              <span>Admin platform</span>
             </Link>
           </>
         )}
         <div className="sidebar-footer">
-          <div style={{ fontWeight: 600, color: "#e8efe9" }}>{me.user.name}</div>
-          <div className="small">{me.user.email}</div>
+          <div className="user-row">
+            <span className="user-avatar" aria-hidden="true">
+              {initial}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {me.user.name}
+              </div>
+              <div className="small" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {me.user.email}
+              </div>
+            </div>
+          </div>
           {!me.user.emailVerifiedAt && (
-            <div className="small" style={{ color: "#f2c98a", marginTop: 8 }}>
+            <div className="small" style={{ color: "var(--amber-light)", marginTop: 10, fontWeight: 600 }}>
               Email belum diverifikasi.
             </div>
           )}
-          <button className="nav-item" onClick={onLogout} style={{ marginTop: 10, paddingLeft: 0 }}>
-            Keluar
+          <button
+            className="nav-item"
+            onClick={onLogout}
+            style={{ marginTop: 10, paddingLeft: 4 }}
+            type="button"
+          >
+            <DashIcon name="logout" size={16} />
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
-      <main className="main">
+
+      <div className="main">
+        {/* Mobile brand bar + horizontal scrollable pill nav */}
+        <div className="mobile-bar">
+          <div className="brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>
+            T
+            <span aria-hidden="true" className="brand-dot" />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div className="brand-name" style={{ fontSize: 15 }}>TandaUsaha</div>
+            <span className="brand-tag" style={{ fontSize: 11 }}>{ws.role} · {ws.planId}</span>
+          </div>
+          <select
+            aria-label="Workspace aktif"
+            className="mobile-bar-ws"
+            value={ws.workspaceId}
+            onChange={(e) => setWorkspaceId(e.target.value)}
+          >
+            {me.workspaces.map((w) => (
+              <option key={w.workspaceId} value={w.workspaceId}>
+                {w.workspaceName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <nav className="mobile-nav no-scrollbar" aria-label="Menu utama">
+          {nav.map((n) => (
+            <Link
+              key={n.to}
+              to={n.to}
+              className={`mobile-pill ${isNavActive(n.to) ? "active" : ""}`}
+            >
+              <DashIcon name={n.icon} size={14} />
+              <span>{n.label}</span>
+            </Link>
+          ))}
+          {me.user.isPlatformAdmin && (
+            <Link
+              to="/admin"
+              className={`mobile-pill ${loc.pathname.startsWith("/admin") ? "active" : ""}`}
+            >
+              <DashIcon name="admin" size={14} />
+              <span>Admin</span>
+            </Link>
+          )}
+          <button type="button" className="mobile-pill" onClick={onLogout}>
+            <DashIcon name="logout" size={14} />
+            <span>Keluar</span>
+          </button>
+        </nav>
+
         <div className="topbar">
           <div>
             <h1>{ws.workspaceName}</h1>
@@ -529,7 +390,8 @@ function DashboardShell({
                 target="_blank"
                 rel="noreferrer"
               >
-                Lihat halaman publik
+                <DashIcon name="external" size={14} />
+                <span>Lihat halaman publik</span>
               </a>
             )}
           </div>
@@ -551,7 +413,7 @@ function DashboardShell({
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
@@ -636,7 +498,12 @@ function OverviewPage({ ws }: { ws: Workspace }) {
           </div>
         </div>
         <div className="card card-pad">
-          <h3 className="card-title">Invoice terbaru</h3>
+          <div className="spread" style={{ marginBottom: 6 }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Invoice terbaru</h3>
+            <Link to="/invoice" className="small" style={{ fontWeight: 700 }}>
+              Lihat semua →
+            </Link>
+          </div>
           <p className="card-sub">Aktivitas invoice terakhir di workspace ini.</p>
           {invoices.loading ? (
             <p className="muted">Memuat...</p>
@@ -649,13 +516,23 @@ function OverviewPage({ ws }: { ws: Workspace }) {
             <ul className="list">
               {inv.slice(0, 5).map((i: any) => (
                 <li key={i.id} className="spread">
-                  <div>
-                    <div style={{ fontWeight: 600 }}>
-                      {i.invoiceNumber ?? "(draft)"} - {i.customerName}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="mono" style={{ fontWeight: 700, color: "var(--brand-dark)" }}>
+                        {i.invoiceNumber ?? "(draft)"}
+                      </span>
+                      <span style={{ fontWeight: 700 }}>{i.customerName}</span>
                     </div>
-                    <div className="small muted">{formatIDR(i.totalMinor)}</div>
+                    <div className="small muted" style={{ marginTop: 3 }}>
+                      Jatuh tempo {String(i.dueDate).slice(0, 10)}
+                    </div>
                   </div>
-                  <StatusBadge status={i.status} />
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                    <span style={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                      {formatIDR(i.totalMinor)}
+                    </span>
+                    <StatusBadge status={i.status} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -679,9 +556,29 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!data) return;
-    setBusy(true);
     setErr("");
     setMsg("");
+    const check = businessProfileSchema.safeParse({
+      ...data,
+      description: data.description ?? "",
+      category: data.category ?? "",
+      location: data.location ?? "",
+      openingHours: data.openingHours ?? "",
+      whatsapp: data.whatsapp ?? "",
+      phone: data.phone ?? "",
+      email: data.email ?? "",
+      website: data.website ?? "",
+      instagram: data.instagram ?? "",
+      facebook: data.facebook ?? "",
+      tiktok: data.tiktok ?? "",
+      address: data.address ?? "",
+      isPublished: Boolean(data.isPublished),
+    });
+    if (!check.success) {
+      setErr(check.error.issues[0]?.message ?? "Data profil bisnis tidak valid.");
+      return;
+    }
+    setBusy(true);
     try {
       const saved = await api(`/api/workspaces/${ws.workspaceId}/business`, {
         method: "PUT",
@@ -696,11 +593,12 @@ function BusinessPage({ ws }: { ws: Workspace }) {
     }
   };
   const upload = async (kind: "logo" | "cover", file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
     setErr("");
     setMsg("");
     try {
+      const optimized = await optimizeImageFile(file, kind === "logo" ? 512 : 1600);
+      const fd = new FormData();
+      fd.append("file", optimized);
       const saved = await api(`/api/workspaces/${ws.workspaceId}/business/${kind}`, {
         method: "POST",
         body: fd,
@@ -723,194 +621,533 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       setErr(getError(e));
     }
   };
+  const [inlineQr, setInlineQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
   const loadQr = async () => {
+    if (inlineQr) {
+      setQr(inlineQr);
+      return;
+    }
     try {
-      setQr(await api(`/api/workspaces/${ws.workspaceId}/business/qr`));
+      const res = await api<{ url: string; qrDataUrl: string }>(
+        `/api/workspaces/${ws.workspaceId}/business/qr`,
+      );
+      setInlineQr(res);
+      setQr(res);
     } catch (e) {
       setErr(getError(e));
     }
   };
+  useEffect(() => {
+    if (!qr) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQr(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qr]);
+  useEffect(() => {
+    if (!data?.slug) return;
+    let cancelled = false;
+    setInlineQr(null);
+    api<{ url: string; qrDataUrl: string }>(`/api/workspaces/${ws.workspaceId}/business/qr`)
+      .then((res) => {
+        if (!cancelled) setInlineQr(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ws.workspaceId, data?.slug]);
 
   if (loading) return <p>Memuat profil...</p>;
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!data) return null;
   const publicUrl = `${import.meta.env.VITE_APP_URL ?? "http://localhost:4321"}/${data.slug}`;
+  const descLen = (data.description || "").trim().length;
+  const waDigits = (data.whatsapp || "").replace(/\D/g, "");
+  const checks = [
+    { label: "Nama & slug unik terisi", ok: (data.name || "").trim().length > 2 && (data.slug || "").trim().length > 2 },
+    { label: "Deskripsi 50–160 karakter", ok: descLen >= 50 && descLen <= 160 },
+    { label: "Kategori & lokasi jelas", ok: !!(data.category || "").trim() && !!(data.location || "").trim() },
+    { label: "Jam operasional tercantum", ok: !!(data.openingHours || "").trim() },
+    { label: "WhatsApp siap dihubungi", ok: waDigits.length >= 10 },
+    { label: "Alamat lengkap", ok: (data.address || "").trim().length > 8 },
+    { label: "Foto sampul terpasang", ok: !!data.coverUrl },
+    { label: "Logo terpasang", ok: !!data.logoUrl },
+  ];
+  const score = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100);
+  const shortUrl = `tandausaha.id/${data.slug || "nama-usaha"}`;
+
   return (
-    <div className="stack">
+    <div className="stack rise">
       <div className="page-header">
         <div>
           <h2>Profil bisnis</h2>
-          <p>Kelola identitas publik usaha Anda.</p>
+          <p>Kelola identitas publik usaha Anda — perubahan langsung terlihat di pratinjau.</p>
         </div>
         <div className="btn-row">
-          <button className="btn btn-secondary" onClick={togglePublish}>
-            {data.isPublished ? "Jadikan draft" : "Terbitkan"}
+          <button className="btn btn-secondary" type="button" onClick={togglePublish}>
+            {data.isPublished ? "Jadikan draft" : "Publikasikan"}
           </button>
-          <button className="btn btn-secondary" onClick={loadQr}>
+          <button className="btn btn-secondary" type="button" onClick={loadQr}>
             Lihat QR
           </button>
-          <a className="btn btn-secondary" href={publicUrl} target="_blank" rel="noreferrer">
+          <a
+            className="btn btn-secondary"
+            style={{ background: "var(--navy)", color: "#fff", borderColor: "var(--navy)" }}
+            href={publicUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
             Preview publik
           </a>
         </div>
       </div>
       {msg && <div className="alert alert-success">{msg}</div>}
       {err && <div className="alert alert-error">{err}</div>}
-      <form onSubmit={save} className="stack">
-        <div className="card card-pad">
-          <h3 className="card-title">Informasi utama</h3>
-          <div className="form-grid">
-            <Field label="Nama bisnis">
-              <input
-                value={data.name || ""}
-                onChange={(e) => set("name", e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Slug URL" hint={`URL publik: ${publicUrl}`}>
-              <input
-                value={data.slug || ""}
-                onChange={(e) => set("slug", e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Kategori">
-              <input
-                value={data.category || ""}
-                onChange={(e) => set("category", e.target.value)}
-                placeholder="Contoh: Kuliner"
-              />
-            </Field>
-            <Field label="Lokasi">
-              <input
-                value={data.location || ""}
-                onChange={(e) => set("location", e.target.value)}
-                placeholder="Kota, Provinsi"
-              />
-            </Field>
+
+      <div className="biz-layout">
+        {/* Form column */}
+        <div className="stack">
+          {/* Top media & QR card: Logo, Cover, QR Code */}
+          <div className="card card-pad">
+            <div className="spread" style={{ marginBottom: 14 }}>
+              <div>
+                <h3 className="card-title" style={{ margin: 0 }}>Media &amp; QR Profil</h3>
+                <p className="small muted" style={{ margin: "2px 0 0" }}>
+                  JPG, PNG, atau WEBP (maks 5MB) · QR mengarah ke <span className="mono">{shortUrl}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="biz-media-grid">
+              {/* Logo */}
+              <div className="biz-media-slot">
+                <div className="biz-media-head">
+                  {data.logoUrl ? (
+                    <img
+                      src={data.logoUrl}
+                      alt={`Logo ${data.name || "usaha"}`}
+                      className="biz-media-thumb biz-media-thumb--logo"
+                    />
+                  ) : (
+                    <div className="biz-media-thumb biz-media-thumb--logo biz-media-thumb--placeholder" aria-hidden="true">
+                      {(data.name?.trim()[0] || "T").toUpperCase()}
+                    </div>
+                  )}
+                  <div className="biz-media-meta">
+                    <div className="biz-media-title">Logo</div>
+                    <div className="small muted">Ikon usaha</div>
+                  </div>
+                </div>
+                <label className="btn btn-secondary btn-sm" style={{ width: "100%", cursor: "pointer" }}>
+                  {data.logoUrl ? "Ganti logo" : "Unggah logo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void upload("logo", f);
+                    }}
+                  />
+                </label>
+              </div>
+
+              {/* Cover */}
+              <div className="biz-media-slot">
+                <div className="biz-media-head">
+                  {data.coverUrl ? (
+                    <img
+                      src={data.coverUrl}
+                      alt={`Cover ${data.name || "usaha"}`}
+                      className="biz-media-thumb biz-media-thumb--cover"
+                    />
+                  ) : (
+                    <div className="biz-media-thumb biz-media-thumb--cover biz-media-thumb--cover-placeholder" aria-hidden="true" />
+                  )}
+                  <div className="biz-media-meta">
+                    <div className="biz-media-title">Cover</div>
+                    <div className="small muted">Foto sampul</div>
+                  </div>
+                </div>
+                <label className="btn btn-secondary btn-sm" style={{ width: "100%", cursor: "pointer" }}>
+                  {data.coverUrl ? "Ganti cover" : "Unggah cover"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void upload("cover", f);
+                    }}
+                  />
+                </label>
+              </div>
+
+              {/* QR Code */}
+              <div className="biz-media-slot">
+                <div className="biz-media-head">
+                  {inlineQr ? (
+                    <img
+                      src={inlineQr.qrDataUrl}
+                      alt="QR Code"
+                      className="biz-media-thumb biz-media-thumb--qr"
+                    />
+                  ) : (
+                    <div className="biz-media-thumb biz-media-thumb--qr biz-media-thumb--qr-placeholder">
+                      QR
+                    </div>
+                  )}
+                  <div className="biz-media-meta">
+                    <div className="biz-media-title">QR Code</div>
+                    <div className="small muted">Siap cetak</div>
+                  </div>
+                </div>
+                <div className="btn-row" style={{ gap: 8 }}>
+                  {inlineQr && (
+                    <a
+                      className="btn btn-secondary btn-sm"
+                      style={{ flex: 1 }}
+                      href={inlineQr.qrDataUrl}
+                      download={`qr-${data.slug}.png`}
+                    >
+                      Unduh
+                    </a>
+                  )}
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1 }}
+                    type="button"
+                    onClick={loadQr}
+                  >
+                    Perbesar
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-          <Field label="Deskripsi">
-            <textarea
-              value={data.description || ""}
-              onChange={(e) => set("description", e.target.value)}
-            />
-          </Field>
-          <Field label="Alamat">
-            <textarea value={data.address || ""} onChange={(e) => set("address", e.target.value)} />
-          </Field>
-          <div className="form-grid">
-            <Field label="Jam operasional">
-              <input
-                value={data.openingHours || ""}
-                onChange={(e) => set("openingHours", e.target.value)}
-                placeholder="Senin-Jumat 09.00-17.00"
-              />
-            </Field>
-            <Field label="WhatsApp">
-              <input
-                value={data.whatsapp || ""}
-                onChange={(e) => set("whatsapp", e.target.value)}
-                placeholder="628xxxxxxxxxx"
-              />
-            </Field>
-            <Field label="Telepon">
-              <input value={data.phone || ""} onChange={(e) => set("phone", e.target.value)} />
-            </Field>
-            <Field label="Email bisnis">
-              <input value={data.email || ""} onChange={(e) => set("email", e.target.value)} />
-            </Field>
-            <Field label="Website">
-              <input
-                value={data.website || ""}
-                onChange={(e) => set("website", e.target.value)}
-                placeholder="https://..."
-              />
-            </Field>
-            <Field label="Instagram">
-              <input
-                value={data.instagram || ""}
-                onChange={(e) => set("instagram", e.target.value)}
-                placeholder="@usaha"
-              />
-            </Field>
-            <Field label="Facebook">
-              <input
-                value={data.facebook || ""}
-                onChange={(e) => set("facebook", e.target.value)}
-              />
-            </Field>
-            <Field label="TikTok">
-              <input value={data.tiktok || ""} onChange={(e) => set("tiktok", e.target.value)} />
-            </Field>
-          </div>
-          <div className="form-actions">
-            <button className="btn btn-primary" disabled={busy} type="submit">
-              {busy ? "Menyimpan..." : "Simpan profil"}
-            </button>
-          </div>
+
+          <form onSubmit={save} className="stack">
+            <div className="card card-pad">
+              <h3 className="card-title">Informasi utama</h3>
+              <p className="card-sub">Identitas yang muncul di halaman publik dan hasil pencarian.</p>
+              <div className="form-grid">
+                <Field label="Nama bisnis">
+                  <input
+                    value={data.name || ""}
+                    onChange={(e) => set("name", e.target.value)}
+                    placeholder="cth. Kopi Nusantara"
+                    minLength={2}
+                    maxLength={120}
+                    required
+                  />
+                </Field>
+                <Field label="Slug URL" hint={`URL publik: ${publicUrl}`}>
+                  <input
+                    className="mono"
+                    value={data.slug || ""}
+                    onChange={(e) => set("slug", e.target.value)}
+                    minLength={3}
+                    maxLength={63}
+                    pattern="[a-z0-9-]+"
+                    title="Hanya huruf kecil, angka, dan tanda hubung (-)"
+                    required
+                  />
+                </Field>
+                <Field label="Kategori">
+                  <input
+                    value={data.category || ""}
+                    onChange={(e) => set("category", e.target.value)}
+                    placeholder="Contoh: Kuliner"
+                    maxLength={80}
+                  />
+                </Field>
+                <Field label="Lokasi">
+                  <input
+                    value={data.location || ""}
+                    onChange={(e) => set("location", e.target.value)}
+                    placeholder="Kota, Provinsi"
+                    maxLength={160}
+                  />
+                </Field>
+              </div>
+              <div className="stack" style={{ gap: 14, marginTop: 14 }}>
+                <Field
+                  label={`Deskripsi (${descLen}/160 karakter)`}
+                  hint="Kalimat pertama dibaca pelanggan dan mesin pencari sebelum menghubungi Anda."
+                >
+                  <textarea
+                    rows={3}
+                    value={data.description || ""}
+                    onChange={(e) => set("description", e.target.value)}
+                    placeholder="Jelaskan usaha Anda dalam satu-dua kalimat yang membuat pelanggan yakin."
+                    maxLength={2000}
+                  />
+                </Field>
+                <Field label="Alamat">
+                  <textarea
+                    rows={2}
+                    value={data.address || ""}
+                    onChange={(e) => set("address", e.target.value)}
+                    placeholder="cth. Jl. Merdeka No. 12, Bandung"
+                    maxLength={300}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <div className="card card-pad">
+              <h3 className="card-title">Kontak &amp; jam operasional</h3>
+              <p className="card-sub">Pastikan pelanggan mudah menghubungi Anda lewat WhatsApp atau saluran lain.</p>
+              <div className="form-grid">
+                <Field label="Jam operasional">
+                  <input
+                    value={data.openingHours || ""}
+                    onChange={(e) => set("openingHours", e.target.value)}
+                    placeholder="Senin–Sabtu 08.00–21.00"
+                    maxLength={300}
+                  />
+                </Field>
+                <Field label="WhatsApp" hint="Format internasional, diawali 62.">
+                  <input
+                    type="tel"
+                    className="mono"
+                    value={data.whatsapp || ""}
+                    onChange={(e) => set("whatsapp", e.target.value)}
+                    placeholder="628xxxxxxxxxx"
+                    maxLength={30}
+                    pattern="[0-9+\-\s]{8,30}"
+                    title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
+                  />
+                </Field>
+                <Field label="Telepon">
+                  <input
+                    type="tel"
+                    className="mono"
+                    value={data.phone || ""}
+                    onChange={(e) => set("phone", e.target.value)}
+                    placeholder="0221234567"
+                    maxLength={30}
+                  />
+                </Field>
+                <Field label="Email bisnis">
+                  <input
+                    type="email"
+                    value={data.email || ""}
+                    onChange={(e) => set("email", e.target.value)}
+                    placeholder="halo@usahaanda.id"
+                    maxLength={254}
+                  />
+                </Field>
+                <Field label="Website">
+                  <input
+                    type="url"
+                    value={data.website || ""}
+                    onChange={(e) => set("website", e.target.value)}
+                    placeholder="https://..."
+                    maxLength={300}
+                    pattern="https?://.+"
+                    title="URL harus diawali http:// atau https://"
+                  />
+                </Field>
+                <Field label="Instagram">
+                  <input
+                    value={data.instagram || ""}
+                    onChange={(e) => set("instagram", e.target.value)}
+                    placeholder="@usaha"
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="Facebook">
+                  <input
+                    value={data.facebook || ""}
+                    onChange={(e) => set("facebook", e.target.value)}
+                    placeholder="https://facebook.com/..."
+                    maxLength={100}
+                  />
+                </Field>
+                <Field label="TikTok">
+                  <input
+                    value={data.tiktok || ""}
+                    onChange={(e) => set("tiktok", e.target.value)}
+                    placeholder="@usaha"
+                    maxLength={100}
+                  />
+                </Field>
+              </div>
+              <div className="form-actions" style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 18 }}>
+                <button className="btn btn-primary" disabled={busy} type="submit">
+                  {busy ? "Menyimpan..." : "Simpan profil"}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
-      </form>
-      <div className="grid grid-2">
-        <div className="card card-pad">
-          <h3 className="card-title">Logo</h3>
-          <p className="card-sub">JPG/PNG/WEBP, maks 5MB.</p>
-          {data.logoUrl && (
-            <img
-              src={data.logoUrl}
-              alt="Logo"
-              style={{
-                width: 96,
-                height: 96,
-                objectFit: "cover",
-                borderRadius: 12,
-                marginBottom: 12,
-              }}
-            />
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload("logo", f);
-            }}
-          />
-        </div>
-        <div className="card card-pad">
-          <h3 className="card-title">Cover</h3>
-          <p className="card-sub">Gambar sampul halaman publik.</p>
-          {data.coverUrl && (
-            <img
-              src={data.coverUrl}
-              alt="Cover"
-              style={{
-                width: "100%",
-                maxHeight: 180,
-                objectFit: "cover",
-                borderRadius: 12,
-                marginBottom: 12,
-              }}
-            />
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload("cover", f);
-            }}
-          />
+
+        {/* Live preview & readiness column */}
+        <div className="biz-sticky">
+          <div>
+            <div className="spread" style={{ marginBottom: 10 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 800 }}>Pratinjau langsung</span>
+              <span className="biz-live-pill">
+                <span className="biz-live-dot" aria-hidden="true" />
+                Real-time
+              </span>
+            </div>
+            <div className="biz-preview-card">
+              <div className="biz-preview-cover-wrap">
+                {data.coverUrl ? (
+                  <img src={data.coverUrl} alt={`Sampul ${data.name || "usaha"}`} className="biz-preview-cover" />
+                ) : (
+                  <div className="biz-preview-cover" />
+                )}
+                <span className={`biz-preview-status ${data.isPublished ? "biz-preview-status--pub" : "biz-preview-status--draft"}`}>
+                  {data.isPublished ? "Terbit" : "Draft"}
+                </span>
+              </div>
+              <div className="biz-preview-body">
+                {data.logoUrl ? (
+                  <img src={data.logoUrl} alt={`Logo ${data.name || "usaha"}`} className="biz-preview-logo biz-preview-logo--img" />
+                ) : (
+                  <div className="biz-preview-logo">{(data.name?.trim()[0] || "T").toUpperCase()}</div>
+                )}
+                <h3 className="biz-preview-title">
+                  {data.name || "Nama usaha Anda"}
+                </h3>
+                <div className="biz-preview-meta">
+                  <span className="badge">{data.category || "Kategori"}</span>
+                  {data.location && <span>{data.location}</span>}
+                </div>
+                {data.description && (
+                  <p className="biz-preview-desc">
+                    {data.description}
+                  </p>
+                )}
+                <div className="biz-preview-actions">
+                  {waDigits && (
+                    <a
+                      className="btn btn-primary btn-sm"
+                      style={{ flex: 1 }}
+                      href={`https://wa.me/${waDigits}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Chat WhatsApp
+                    </a>
+                  )}
+                  <button className="btn btn-secondary btn-sm" style={{ flex: 1 }} type="button" onClick={loadQr}>
+                    QR Usaha
+                  </button>
+                </div>
+                <div className="biz-preview-url mono muted">
+                  {shortUrl}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="card card-pad">
+            <div className="row" style={{ gap: 14, flexWrap: "nowrap", alignItems: "center" }}>
+              <div style={{ position: "relative", width: 64, height: 64, flexShrink: 0 }}>
+                <svg viewBox="0 0 72 72" style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="#EEF0FF" strokeWidth="8" />
+                  <circle
+                    cx="36"
+                    cy="36"
+                    r="30"
+                    fill="none"
+                    stroke="url(#tuScoreGrad)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(score / 100) * 188.5} 188.5`}
+                  />
+                  <defs>
+                    <linearGradient id="tuScoreGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#4F46E5" />
+                      <stop offset="100%" stopColor="#7C3AED" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontWeight: 800, fontSize: 15 }}>
+                  {score}%
+                </span>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <h3 className="card-title" style={{ margin: 0, fontSize: 15 }}>Siap ditemukan pelanggan?</h3>
+                <p className="small muted" style={{ margin: "3px 0 0", lineHeight: 1.45 }}>
+                  {score === 100 ? "Profil lengkap & siap meyakinkan pelanggan." : "Lengkapi item di bawah agar makin kredibel."}
+                </p>
+              </div>
+            </div>
+            <ul className="biz-checklist">
+              {checks.map((c) => (
+                <li key={c.label}>
+                  <span className={`biz-check-dot ${c.ok ? "biz-check-dot--ok" : "biz-check-dot--todo"}`} aria-hidden="true">
+                    {c.ok ? "✓" : ""}
+                  </span>
+                  <span style={{ fontWeight: 600, color: c.ok ? "var(--ink)" : "var(--muted)" }}>{c.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="card card-pad">
+            <div className="spread" style={{ gap: 8 }}>
+              <h3 className="card-title" style={{ margin: 0, fontSize: 14.5 }}>Cuplikan hasil pencarian</h3>
+              <span className="small muted">Google</span>
+            </div>
+            <div className="seo-snippet">
+              <div className="seo-snippet-url mono muted">
+                {shortUrl}
+              </div>
+              <div className="seo-snippet-title">
+                {data.name || "Nama usaha"} — {data.category || "Usaha lokal"} di {(data.location || "Indonesia").split(",")[0]} | TandaUsaha
+              </div>
+              <p className="seo-snippet-desc">
+                {data.description || "Profil bisnis online di TandaUsaha."}
+                {data.openingHours ? ` Buka ${data.openingHours.replace(/\.$/, "")}.` : ""}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
+
       {qr && (
-        <div className="card card-pad">
-          <h3 className="card-title">QR Code profil</h3>
-          <p className="card-sub">Arahkan pelanggan ke {qr.url}</p>
-          <img src={qr.qrDataUrl} alt="QR profil" style={{ width: 220, height: 220 }} />
-          <div style={{ marginTop: 10 }}>
-            <a className="btn btn-secondary" href={qr.qrDataUrl} download={`qr-${data.slug}.png`}>
-              Unduh QR
-            </a>
+        <div
+          className="qr-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="QR Code profil"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQr(null);
+          }}
+        >
+          <div className="qr-modal rise">
+            <div className="spread" style={{ alignItems: "flex-start", textAlign: "left" }}>
+              <div>
+                <h3 className="card-title">QR Code profil</h3>
+                <p className="small muted" style={{ margin: 0 }}>Arahkan pelanggan ke {qr.url}</p>
+              </div>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setQr(null)} aria-label="Tutup QR">
+                ✕
+              </button>
+            </div>
+            <img
+              src={qr.qrDataUrl}
+              alt="QR profil"
+              style={{ width: 210, height: 210, margin: "18px auto 0", borderRadius: 16, border: "1px solid var(--line)", padding: 8 }}
+            />
+            <div className="btn-row" style={{ marginTop: 18, justifyContent: "center" }}>
+              <a className="btn btn-primary" href={qr.qrDataUrl} download={`qr-${data.slug}.png`}>
+                Unduh QR
+              </a>
+              <button className="btn btn-secondary" type="button" onClick={() => setQr(null)}>
+                Tutup
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -935,15 +1172,21 @@ function CatalogPage({ ws }: { ws: Workspace }) {
     e.preventDefault();
     setErr("");
     setMsg("");
+    const payload = {
+      name: form.name,
+      description: form.description,
+      priceMinor: form.priceMinor === "" ? null : Number(form.priceMinor),
+      isActive: !!form.isActive,
+    };
+    const check = catalogItemSchema.safeParse(payload);
+    if (!check.success) {
+      setErr(check.error.issues[0]?.message ?? "Data item katalog tidak valid.");
+      return;
+    }
     try {
       await api(`/api/workspaces/${ws.workspaceId}/catalog`, {
         method: "POST",
-        body: JSON.stringify({
-          name: form.name,
-          description: form.description,
-          priceMinor: form.priceMinor === "" ? null : Number(form.priceMinor),
-          isActive: !!form.isActive,
-        }),
+        body: JSON.stringify(payload),
       });
       setForm({ name: "", description: "", priceMinor: "", isActive: true });
       setMsg("Item ditambahkan.");
@@ -958,13 +1201,19 @@ function CatalogPage({ ws }: { ws: Workspace }) {
     await reload();
   };
   const uploadImage = async (id: string, file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    await api(`/api/workspaces/${ws.workspaceId}/catalog/${id}/image`, {
-      method: "POST",
-      body: fd,
-    });
-    await reload();
+    setErr("");
+    try {
+      const optimized = await optimizeImageFile(file, 1200);
+      const fd = new FormData();
+      fd.append("file", optimized);
+      await api(`/api/workspaces/${ws.workspaceId}/catalog/${id}/image`, {
+        method: "POST",
+        body: fd,
+      });
+      await reload();
+    } catch (e) {
+      setErr(getError(e));
+    }
   };
   return (
     <div className="stack">
@@ -984,6 +1233,8 @@ function CatalogPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                minLength={2}
+                maxLength={120}
                 required
               />
             </Field>
@@ -991,12 +1242,15 @@ function CatalogPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
+                maxLength={1000}
               />
             </Field>
             <Field label="Harga (Rupiah, opsional)">
               <input
                 type="number"
-                min="0"
+                min={0}
+                max={2000000000}
+                step={1}
                 value={form.priceMinor}
                 onChange={(e) => setForm({ ...form, priceMinor: e.target.value })}
                 placeholder="Contoh: 25000"
@@ -1008,43 +1262,72 @@ function CatalogPage({ ws }: { ws: Workspace }) {
           </form>
         </div>
         <div className="card card-pad">
-          <h3 className="card-title">Daftar item</h3>
+          <div className="spread" style={{ marginBottom: 14 }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Daftar item</h3>
+            {!loading && !error && (data ?? []).length > 0 && (
+              <span className="badge badge-gray">{(data ?? []).length} item</span>
+            )}
+          </div>
           {loading ? (
-            <p>Memuat...</p>
+            <p className="muted">Memuat...</p>
           ) : error ? (
             <div className="alert alert-error">{error}</div>
           ) : (data ?? []).length === 0 ? (
             <div className="empty">
               <h3>Belum ada item</h3>
+              <p className="small muted">Tambahkan produk atau layanan agar muncul di halaman publik.</p>
             </div>
           ) : (
             <ul className="list">
               {(data ?? []).map((item: any) => (
                 <li key={item.id}>
                   <div className="spread">
-                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                      {item.imageUrl && (
+                    <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
+                      {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
-                          alt=""
-                          style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }}
+                          alt={item.name}
+                          style={{
+                            width: 48,
+                            height: 48,
+                            objectFit: "cover",
+                            borderRadius: 12,
+                            border: "1px solid var(--line)",
+                            flexShrink: 0,
+                          }}
                         />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 12,
+                            background: "var(--brand-soft)",
+                            color: "var(--brand-dark)",
+                            display: "grid",
+                            placeItems: "center",
+                            fontWeight: 800,
+                            fontSize: 16,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {(item.name?.trim()[0] || "P").toUpperCase()}
+                        </div>
                       )}
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{item.name}</div>
-                        <div className="small muted">
-                          {item.priceMinor === null
-                            ? "Harga hubungi"
-                            : "Rp " + Number(item.priceMinor).toLocaleString("id-ID")}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{item.name}</div>
+                        <div className="small" style={{ fontWeight: 700, color: "var(--brand-dark)", marginTop: 2 }}>
+                          {item.priceMinor === null ? "Hubungi untuk harga" : formatIDR(item.priceMinor)}
                         </div>
                       </div>
                     </div>
-                    <div className="btn-row">
+                    <div className="btn-row" style={{ flexShrink: 0 }}>
                       <label className="btn btn-secondary btn-sm">
                         Foto
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           style={{ display: "none" }}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
@@ -1053,6 +1336,7 @@ function CatalogPage({ ws }: { ws: Workspace }) {
                         />
                       </label>
                       <button
+                        type="button"
                         className="btn btn-danger btn-sm"
                         onClick={() => void remove(item.id)}
                       >
@@ -1080,6 +1364,11 @@ function CustomersPage({ ws }: { ws: Workspace }) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
+    const check = customerSchema.safeParse(form);
+    if (!check.success) {
+      setErr(check.error.issues[0]?.message ?? "Data pelanggan tidak valid.");
+      return;
+    }
     try {
       await api(`/api/workspaces/${ws.workspaceId}/customers`, {
         method: "POST",
@@ -1113,25 +1402,32 @@ function CustomersPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                minLength={2}
+                maxLength={120}
                 required
               />
             </Field>
             <Field label="Email">
               <input
+                type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
+                maxLength={254}
               />
             </Field>
             <Field label="Telepon">
               <input
+                type="tel"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                maxLength={30}
               />
             </Field>
             <Field label="Alamat">
               <textarea
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
+                maxLength={400}
               />
             </Field>
             <div className="form-actions">
@@ -1140,14 +1436,20 @@ function CustomersPage({ ws }: { ws: Workspace }) {
           </form>
         </div>
         <div className="card card-pad">
-          <h3 className="card-title">Daftar pelanggan</h3>
+          <div className="spread" style={{ marginBottom: 14 }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Daftar pelanggan</h3>
+            {!loading && !error && (data ?? []).length > 0 && (
+              <span className="badge badge-gray">{(data ?? []).length} pelanggan</span>
+            )}
+          </div>
           {loading ? (
-            <p>Memuat...</p>
+            <p className="muted">Memuat...</p>
           ) : error ? (
             <div className="alert alert-error">{error}</div>
           ) : (data ?? []).length === 0 ? (
             <div className="empty">
               <h3>Belum ada pelanggan</h3>
+              <p className="small muted">Simpan data pelanggan untuk mempermudah pembuatan invoice.</p>
             </div>
           ) : (
             <div className="table-wrap">
@@ -1156,22 +1458,27 @@ function CustomersPage({ ws }: { ws: Workspace }) {
                   <tr>
                     <th>Nama</th>
                     <th>Kontak</th>
-                    <th></th>
+                    <th style={{ textAlign: "right" }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(data ?? []).map((c: any) => (
                     <tr key={c.id}>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{c.name}</div>
-                        <div className="small muted">{c.address}</div>
+                      <td style={{ verticalAlign: "middle" }}>
+                        <div style={{ fontWeight: 700 }}>{c.name}</div>
+                        {c.address && <div className="small muted" style={{ marginTop: 2 }}>{c.address}</div>}
                       </td>
-                      <td>
-                        <div className="small">{c.email}</div>
-                        <div className="small">{c.phone}</div>
+                      <td style={{ verticalAlign: "middle" }}>
+                        {c.email && <div className="small" style={{ fontWeight: 600 }}>{c.email}</div>}
+                        {c.phone && <div className="small muted mono" style={{ marginTop: 2 }}>{c.phone}</div>}
+                        {!c.email && !c.phone && <span className="small muted">—</span>}
                       </td>
-                      <td>
-                        <button className="btn btn-danger btn-sm" onClick={() => void remove(c.id)}>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap", verticalAlign: "middle" }}>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => void remove(c.id)}
+                        >
                           Hapus
                         </button>
                       </td>
@@ -1196,7 +1503,12 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
     () => api(`/api/workspaces/${ws.workspaceId}/customers`),
     [ws.workspaceId],
   );
+  const business = useAsync<any>(
+    () => api(`/api/workspaces/${ws.workspaceId}/business`),
+    [ws.workspaceId],
+  );
   const [selected, setSelected] = useState<any | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
@@ -1270,6 +1582,7 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
     setMsg("");
     const payload = {
       ...form,
+      customerId: form.customerId || null,
       discountMinor: Number(form.discountMinor || 0),
       taxPercent: Number(form.taxPercent || 0),
       lines: form.lines.map((l: any) => ({
@@ -1278,6 +1591,11 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
         unitPriceMinor: Number(l.unitPriceMinor),
       })),
     };
+    const check = invoiceSchema.safeParse(payload);
+    if (!check.success) {
+      setErr(check.error.issues[0]?.message ?? "Data invoice tidak valid.");
+      return;
+    }
     try {
       if (selected)
         await api(`/api/workspaces/${ws.workspaceId}/invoices/${selected.id}`, {
@@ -1406,19 +1724,24 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                 <input
                   value={form.customerName}
                   onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+                  minLength={2}
+                  maxLength={120}
                   required
                 />
               </Field>
               <Field label="Email pelanggan">
                 <input
+                  type="email"
                   value={form.customerEmail}
                   onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
+                  maxLength={254}
                 />
               </Field>
               <Field label="Alamat pelanggan">
                 <input
                   value={form.customerAddress}
                   onChange={(e) => setForm({ ...form, customerAddress: e.target.value })}
+                  maxLength={400}
                 />
               </Field>
               <Field label="Tanggal terbit">
@@ -1440,7 +1763,9 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
               <Field label="Diskon (Rp)">
                 <input
                   type="number"
-                  min="0"
+                  min={0}
+                  max={2000000000}
+                  step={1}
                   value={form.discountMinor}
                   onChange={(e) => setForm({ ...form, discountMinor: e.target.value })}
                 />
@@ -1448,8 +1773,9 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
               <Field label="Pajak (%)">
                 <input
                   type="number"
-                  min="0"
-                  max="100"
+                  min={0}
+                  max={100}
+                  step="0.01"
                   value={form.taxPercent}
                   onChange={(e) => setForm({ ...form, taxPercent: e.target.value })}
                 />
@@ -1463,6 +1789,8 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                   <input
                     value={line.description}
                     onChange={(e) => setLine(i, "description", e.target.value)}
+                    minLength={1}
+                    maxLength={300}
                     required
                   />
                 </Field>
@@ -1471,7 +1799,9 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                     <Field label={i === 0 ? "Qty" : ""}>
                       <input
                         type="number"
-                        min="1"
+                        min={1}
+                        max={100000}
+                        step={1}
                         value={line.quantity}
                         onChange={(e) => setLine(i, "quantity", e.target.value)}
                         required
@@ -1482,7 +1812,9 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                     <Field label={i === 0 ? "Harga (Rp)" : ""}>
                       <input
                         type="number"
-                        min="0"
+                        min={0}
+                        max={2000000000}
+                        step={1}
                         value={line.unitPriceMinor}
                         onChange={(e) => setLine(i, "unitPriceMinor", e.target.value)}
                         required
@@ -1575,14 +1907,40 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
               >
                 Buat tautan pelanggan
               </button>
-              <a
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
-                href={`/api/workspaces/${ws.workspaceId}/invoices/${selected.id}/pdf`}
-                target="_blank"
-                rel="noreferrer"
+                disabled={pdfBusy}
+                onClick={async () => {
+                  setPdfBusy(true);
+                  setErr("");
+                  try {
+                    const { renderInvoicePdfInBrowser } = await import("./lib/invoice-pdf");
+                    const bytes = await renderInvoicePdfInBrowser({
+                      invoice: selected,
+                      business: business.data ?? { name: ws.workspaceName },
+                    });
+                    const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+                    const url = URL.createObjectURL(blob);
+                    const win = window.open(url, "_blank", "noopener,noreferrer");
+                    if (!win) {
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `${(selected.invoiceNumber ?? "invoice-draft").replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                    }
+                    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                  } catch (e) {
+                    setErr(getError(e));
+                  } finally {
+                    setPdfBusy(false);
+                  }
+                }}
               >
-                PDF
-              </a>
+                {pdfBusy ? "Membuat PDF..." : "PDF"}
+              </button>
               {selected.status !== "void" && selected.status !== "draft" && (
                 <button
                   className="btn btn-danger btn-sm"
@@ -1625,14 +1983,20 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
       )}
 
       <div className="card card-pad">
-        <h3 className="card-title">Daftar invoice</h3>
+        <div className="spread" style={{ marginBottom: 14 }}>
+          <h3 className="card-title" style={{ margin: 0 }}>Daftar invoice</h3>
+          {!loading && !error && (data ?? []).length > 0 && (
+            <span className="badge badge-gray">{(data ?? []).length} invoice</span>
+          )}
+        </div>
         {loading ? (
-          <p>Memuat...</p>
+          <p className="muted">Memuat...</p>
         ) : error ? (
           <div className="alert alert-error">{error}</div>
         ) : (data ?? []).length === 0 ? (
           <div className="empty">
             <h3>Belum ada invoice</h3>
+            <p className="small muted">Buat invoice pertama Anda untuk mulai menagih pelanggan.</p>
           </div>
         ) : (
           <div className="table-wrap">
@@ -1642,23 +2006,40 @@ function InvoicesPage({ ws }: { ws: Workspace }) {
                   <th>Nomor</th>
                   <th>Pelanggan</th>
                   <th>Jatuh tempo</th>
-                  <th>Total</th>
+                  <th style={{ textAlign: "right" }}>Total</th>
                   <th>Status</th>
-                  <th></th>
+                  <th style={{ textAlign: "right" }}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {(data ?? []).map((inv: any) => (
                   <tr key={inv.id}>
-                    <td className="mono">{inv.invoiceNumber ?? "(draft)"}</td>
-                    <td>{inv.customerName}</td>
-                    <td>{String(inv.dueDate).slice(0, 10)}</td>
-                    <td>{formatIDR(inv.totalMinor)}</td>
-                    <td>
+                    <td className="mono" style={{ fontWeight: 600, whiteSpace: "nowrap", verticalAlign: "middle" }}>
+                      {inv.invoiceNumber ?? "(draft)"}
+                    </td>
+                    <td style={{ fontWeight: 600, verticalAlign: "middle" }}>
+                      {inv.customerName}
+                    </td>
+                    <td className="muted" style={{ whiteSpace: "nowrap", verticalAlign: "middle" }}>
+                      {String(inv.dueDate).slice(0, 10)}
+                    </td>
+                    <td
+                      style={{
+                        textAlign: "right",
+                        fontWeight: 800,
+                        fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap",
+                        verticalAlign: "middle",
+                      }}
+                    >
+                      {formatIDR(inv.totalMinor)}
+                    </td>
+                    <td style={{ whiteSpace: "nowrap", verticalAlign: "middle" }}>
                       <StatusBadge status={inv.status} />
                     </td>
-                    <td>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap", verticalAlign: "middle" }}>
                       <button
+                        type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => void view(inv.id)}
                       >
@@ -1698,6 +2079,11 @@ function VerificationPage({ ws }: { ws: Workspace }) {
     e.preventDefault();
     setErr("");
     setMsg("");
+    const check = verificationRequestSchema.safeParse(form);
+    if (!check.success) {
+      setErr(check.error.issues[0]?.message ?? "Data verifikasi tidak valid.");
+      return;
+    }
     try {
       await api(`/api/workspaces/${ws.workspaceId}/verification`, {
         method: "POST",
@@ -1737,9 +2123,18 @@ function VerificationPage({ ws }: { ws: Workspace }) {
       {msg && <div className="alert alert-success">{msg}</div>}
       {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-info">
-        Status yang ditampilkan memisahkan: (1) informasi yang dinyatakan sendiri, (2) verifikasi
-        kontak jika ada, (3) dokumen yang ditinjau TandaUsaha. Kami tidak mengklaim kepatuhan hukum
-        atau keamanan absolut.
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Transparansi status verifikasi</div>
+        <div style={{ fontWeight: 500, marginBottom: 8 }}>
+          Status yang ditampilkan memisahkan secara jelas:
+        </div>
+        <ol style={{ margin: "0 0 8px", paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
+          <li>Informasi yang dinyatakan sendiri oleh pemilik usaha</li>
+          <li>Verifikasi kontak (jika tersedia)</li>
+          <li>Dokumen yang ditinjau oleh TandaUsaha</li>
+        </ol>
+        <div className="small" style={{ fontWeight: 600 }}>
+          Catatan: TandaUsaha tidak mengklaim kepatuhan hukum atau jaminan keamanan absolut.
+        </div>
       </div>
       <div className="grid grid-2">
         <div className="card card-pad">
@@ -1749,6 +2144,8 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.businessLegalName}
                 onChange={(e) => setForm({ ...form, businessLegalName: e.target.value })}
+                minLength={2}
+                maxLength={160}
                 required
               />
             </Field>
@@ -1757,6 +2154,8 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 value={form.businessType}
                 onChange={(e) => setForm({ ...form, businessType: e.target.value })}
                 placeholder="UMKM / CV / PT / Perseorangan"
+                minLength={2}
+                maxLength={80}
                 required
               />
             </Field>
@@ -1764,6 +2163,8 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.contactName}
                 onChange={(e) => setForm({ ...form, contactName: e.target.value })}
+                minLength={2}
+                maxLength={120}
                 required
               />
             </Field>
@@ -1772,13 +2173,17 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 type="email"
                 value={form.contactEmail}
                 onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                maxLength={254}
                 required
               />
             </Field>
             <Field label="Telepon kontak">
               <input
+                type="tel"
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+                minLength={6}
+                maxLength={30}
                 required
               />
             </Field>
@@ -1786,6 +2191,8 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <textarea
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
+                minLength={5}
+                maxLength={400}
                 required
               />
             </Field>
@@ -1793,12 +2200,14 @@ function VerificationPage({ ws }: { ws: Workspace }) {
               <input
                 value={form.websiteOrSocial}
                 onChange={(e) => setForm({ ...form, websiteOrSocial: e.target.value })}
+                maxLength={200}
               />
             </Field>
             <Field label="Catatan (opsional)">
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                maxLength={2000}
               />
             </Field>
             <label className="inline-check small">
@@ -1806,6 +2215,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 type="checkbox"
                 checked={form.declarationAccepted}
                 onChange={(e) => setForm({ ...form, declarationAccepted: e.target.checked })}
+                required
               />
               <span>
                 Saya menyatakan informasi ini benar dan saya berwenang mewakili usaha ini. Saya
@@ -1957,9 +2367,18 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
       {msg && <div className="alert alert-success">{msg}</div>}
       {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-info">
-        Tautan "chat WhatsApp" sederhana berbeda dari WhatsApp Business Platform API resmi. Mode
-        default di sini adalah <strong>mock lokal</strong> (tidak mengirim pesan nyata). Koneksi API
-        resmi butuh kredensial/provider, template pesan, persetujuan Meta, dan biaya provider.
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Mode pengembangan: Mock lokal</div>
+        <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
+          <li>
+            Tautan &ldquo;chat WhatsApp&rdquo; sederhana di profil publik berbeda dari WhatsApp Business Platform API resmi.
+          </li>
+          <li>
+            Mode default di sini adalah <strong>mock lokal</strong> (tidak mengirim pesan nyata).
+          </li>
+          <li>
+            Koneksi API resmi membutuhkan kredensial/provider, template pesan, persetujuan Meta, dan biaya provider.
+          </li>
+        </ul>
       </div>
       <div className="grid grid-2">
         <div className="card card-pad">
@@ -1982,13 +2401,19 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
               <input
                 value={newConv.customerName}
                 onChange={(e) => setNewConv({ ...newConv, customerName: e.target.value })}
+                maxLength={120}
               />
             </Field>
             <Field label="Nomor WhatsApp">
               <input
+                type="tel"
                 value={newConv.customerPhone}
                 onChange={(e) => setNewConv({ ...newConv, customerPhone: e.target.value })}
                 placeholder="628..."
+                minLength={8}
+                maxLength={30}
+                pattern="[0-9+\-\s]{8,30}"
+                title="Masukkan nomor WhatsApp yang valid (8–30 digit)"
                 required
               />
             </Field>
@@ -2060,12 +2485,15 @@ function WhatsAppPage({ ws }: { ws: Workspace }) {
               </div>
               <form onSubmit={send} style={{ marginTop: 12 }} className="row">
                 <input
-                  style={{ flex: 1, padding: 10, border: "1px solid #ccd8d1", borderRadius: 10 }}
+                  style={{ flex: 1, padding: 10, border: "1px solid var(--line)", borderRadius: 12 }}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   placeholder="Tulis pesan (mock)..."
+                  minLength={1}
+                  maxLength={2000}
+                  required
                 />
-                <button className="btn btn-primary">Kirim</button>
+                <button className="btn btn-primary" type="submit">Kirim</button>
               </form>
             </>
           )}
@@ -2127,30 +2555,43 @@ function BillingPage({ ws, reloadMe }: { ws: Workspace; reloadMe: () => Promise<
       {msg && <div className="alert alert-success">{msg}</div>}
       {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-warn">
-        Pembayaran nyata belum aktif. Checkout di lingkungan ini menggunakan provider mock (tanpa
-        tagihan nyata). Integrasi payment gateway Indonesia perlu konfigurasi, verifikasi, dan
-        kepatuhan yang sesuai.
+        <div style={{ fontWeight: 800, marginBottom: 6 }}>Pembayaran nyata belum aktif</div>
+        <ul style={{ margin: 0, paddingLeft: 20, fontWeight: 500, lineHeight: 1.6 }}>
+          <li>
+            Checkout di lingkungan ini menggunakan <strong>provider mock</strong> (tanpa tagihan nyata).
+          </li>
+          <li>
+            Integrasi payment gateway Indonesia memerlukan konfigurasi, verifikasi, dan kepatuhan yang sesuai.
+          </li>
+        </ul>
       </div>
       <div className="card card-pad">
-        <h3 className="card-title">Paket saat ini</h3>
-        {loading ? (
-          <p>Memuat...</p>
-        ) : error ? (
-          <div className="alert alert-error">{error}</div>
-        ) : (
-          <div className="row">
-            <StatusBadge status={data?.subscription?.status ?? "active"} />
-            <strong>{data?.plan?.name}</strong>
-            <span className="muted">({data?.planId})</span>
+        <div className="spread">
+          <div>
+            <h3 className="card-title" style={{ marginBottom: 8 }}>Paket saat ini</h3>
+            {loading ? (
+              <p className="muted">Memuat...</p>
+            ) : error ? (
+              <div className="alert alert-error">{error}</div>
+            ) : (
+              <div className="row" style={{ gap: 10 }}>
+                <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em" }}>
+                  {data?.plan?.name ?? data?.planId}
+                </span>
+                <StatusBadge status={data?.subscription?.status ?? "active"} />
+              </div>
+            )}
           </div>
-        )}
-        {ws.role === "owner" && (
-          <div style={{ marginTop: 12 }}>
-            <button className="btn btn-secondary btn-sm" onClick={() => void cancel()}>
+          {ws.role === "owner" && data?.planId && data.planId !== "free" && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void cancel()}
+            >
               Kembali ke Gratis
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <div className="grid grid-3">
         {(plans.data ?? []).map((p: any) => (
@@ -2298,13 +2739,22 @@ function AdminPage() {
                   <td>
                     {(v.documents ?? []).map((d: any) => (
                       <div key={d.id}>
-                        <a
-                          href={`/api/admin/verification-documents/${d.id}/download`}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={async () => {
+                            try {
+                              await openApiBlob(
+                                `/api/admin/verification-documents/${d.id}/download`,
+                                d.originalName,
+                              );
+                            } catch (e) {
+                              setMsg(getError(e));
+                            }
+                          }}
                         >
                           {d.originalName}
-                        </a>
+                        </button>
                       </div>
                     ))}
                   </td>

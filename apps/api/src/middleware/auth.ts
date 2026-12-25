@@ -1,6 +1,34 @@
 import type { MiddlewareHandler } from "hono";
 import { query } from "../db/pool.js";
-import { verifySupabaseAccessToken } from "../lib/supabase.js";
+import { hasSupabaseTokenVerifierOverride, verifySupabaseAccessToken } from "../lib/supabase.js";
+
+const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_MAX = 500;
+const authCache = new Map<string, { user: AuthUser; expiresAt: number }>();
+
+async function hashToken(token: string): Promise<string> {
+  const bytes = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function getCachedAuthUser(key: string): AuthUser | null {
+  const entry = authCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    authCache.delete(key);
+    return null;
+  }
+  return entry.user;
+}
+
+function setCachedAuthUser(key: string, user: AuthUser): void {
+  if (authCache.size >= AUTH_CACHE_MAX) {
+    const oldestKey = authCache.keys().next().value;
+    if (oldestKey) authCache.delete(oldestKey);
+  }
+  authCache.set(key, { user, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+}
 
 export type AuthUser = {
   id: string;
@@ -70,6 +98,21 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
     return next();
   }
   const token = m[1]!.trim();
+  if (!token) {
+    c.set("user", null);
+    c.set("sessionId", null);
+    return next();
+  }
+  const useCache = !hasSupabaseTokenVerifierOverride() && process.env.NODE_ENV !== "test";
+  const cacheKey = useCache ? await hashToken(token) : "";
+  if (useCache) {
+    const cached = getCachedAuthUser(cacheKey);
+    if (cached) {
+      c.set("user", cached);
+      c.set("sessionId", null);
+      return next();
+    }
+  }
   const supaUser = await verifySupabaseAccessToken(token);
   if (!supaUser) {
     c.set("user", null);
@@ -78,6 +121,9 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
   }
   const name = (supaUser.user_metadata?.name as string | undefined) ?? null;
   const local = await ensureLocalUser(supaUser.id, supaUser.email, name);
+  if (useCache && local) {
+    setCachedAuthUser(cacheKey, local);
+  }
   c.set("user", local);
   c.set("sessionId", null);
   return next();

@@ -21,4 +21,5 @@ supabase/.temp/
 # Cloudflare / Wrangler
 .cloudflare/
 .wrangler/
+dist-worker/
 dev.vars

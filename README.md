@@ -9,25 +9,26 @@ TandaUsaha adalah platform SaaS (monorepo TypeScript) untuk bisnis Indonesia: pr
 ## Fitur yang diimplementasikan
 
 - **Fondasi multi-tenant**: akun pengguna, workspace, keanggotaan multi-workspace, peran `owner/admin/member`, pemilihan workspace aktif.
-- **Profil bisnis publik**: edit profil, slug unik + reserved names, katalog produk/layanan, publish/unpublish, QR code, halaman publik `/[slug]`, direktori pencarian/filter/paginasi.
+- **Profil bisnis publik**: edit profil, slug unik + reserved names, katalog produk/layanan, publish/unpublish, QR code siap cetak, halaman publik `/[slug]` (dengan link website `dofollow` & proteksi kontak email/telepon dari bot), direktori pencarian/filter/paginasi.
+- **Media & form**: optimasi gambar lossless di browser sebelum upload (hapus metadata/EXIF, batas dimensi, WebP/PNG lossless) dan validasi form di browser (tipe, format, panjang) + validasi Zod di server.
 - **Verifikasi bisnis**: permintaan verifikasi + upload dokumen privat, antrian review admin, approve/reject/revoke, audit log. Label transparan (self-declared / dokumen ditinjau TandaUsaha). **Bukan** persetujuan pemerintah/jaminan legal.
-- **Invoice digital**: pelanggan, CRUD/duplicate/issue/void, nomor urut per workspace (atomik), item/diskon/pajak opsional, IDR integer minor units, status draft/issued/partially_paid/paid/overdue/void, pembayaran manual + audit trail, PDF, tautan pelanggan aman (token hash, bisa dicabut). **Bukan** faktur pajak / tanda tangan elektronik.
+- **Invoice digital**: pelanggan, CRUD/duplicate/issue/void, nomor urut per workspace (atomik), item/diskon/pajak opsional, IDR integer minor units, status draft/issued/partially_paid/paid/overdue/void, pembayaran manual + audit trail, unduh PDF langsung di browser (`pdf-lib`, lazy-loaded) maupun endpoint API, tautan pelanggan aman (token hash, bisa dicabut). **Bukan** faktur pajak / tanda tangan elektronik.
 - **WhatsApp**: click-to-WhatsApp link di profil publik (berbeda dari API resmi). Integrasi workspace + mock provider, inbox percakapan/pesan, webhook dengan verifikasi signature HMAC + idempotency.
 - **Langganan/billing**: paket free/starter/growth (harga contoh placeholder), entitlement server-side, halaman pricing + billing dashboard, mock checkout (tanpa pembayaran nyata), event billing idempotent.
 - **Admin platform**: area admin terpisah (flag `is_platform_admin`), review laporan & verifikasi, suspend/restore workspace, audit log.
-- **Keamanan dasar**: validasi Zod, auth sesi HttpOnly, CSRF Origin check, rate limit endpoint sensitif, security headers, audit log, upload checks.
+- **Keamanan dasar**: validasi Zod + validasi form browser, verifikasi Supabase Auth Bearer JWT (dengan cache token SHA-256 30 detik), CSRF Origin check, rate limit endpoint sensitif, security headers, audit log, upload checks.
 
 ## Arsitektur
 
 Monorepo Bun workspaces:
 
-- `apps/web` - Astro (SSR Node adapter): marketing, direktori, halaman publik bisnis, invoice publik, halaman legal, sitemap/robots.
-- `apps/dashboard` - React + Vite SPA: dashboard workspace & admin platform.
-- `apps/api` - Hono + Node: REST API, auth, otorisasi, upload, PDF, webhook.
+- `apps/web` - Astro 7 (`@astrojs/cloudflare` SSR + static prerendering untuk `/`, `/harga`, `/privasi`, `/syarat`, `/robots.txt`, `compressHTML: true`): marketing, direktori, halaman publik bisnis, invoice publik, halaman legal, sitemap/robots.
+- `apps/dashboard` - React 19 + Vite 8 SPA: dashboard workspace & admin platform, generator PDF invoice di browser (`pdf-lib`), optimasi gambar lossless di browser.
+- `apps/api` - Hono (Cloudflare Workers `src/worker.ts` + Node dev `src/index.ts`): REST API, verifikasi auth Supabase, otorisasi, upload, PDF, webhook.
 - `packages/shared` - tipe/konstanta/validasi Zod/util uang & slug.
-- `docs/` - roadmap, threat model, catatan verifikasi.
+- `docs/` - roadmap, threat model, catatan verifikasi, panduan deployment.
 
-DB: PostgreSQL (migrasi `node-pg-migrate`). Storage: adapter lokal disk (`.data/uploads`) atau Supabase Storage (boundary). Auth: sesi server-side lokal (kompatibel untuk dipetakan ke Supabase).
+DB: PostgreSQL (migrasi `node-pg-migrate`, termasuk `004_perf_indexes.cjs`). Storage: adapter lokal disk (`.data/uploads`) atau Tigris/S3-compatible (`STORAGE_DRIVER=tigris`). Auth: Supabase Auth SDK (dashboard) + verifikasi token di API (`supabase_user_id`).
 
 ## Prasyarat
 

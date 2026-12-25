@@ -89,9 +89,12 @@ Both dev and prod use **Supabase PostgreSQL**.
 ## Cloudflare runtime notes
 
 - `nodejs_compat` enabled for API worker (pg/crypto dependencies). Validate with Wrangler local runtime.
-- Astro uses official `@astrojs/cloudflare` adapter, `trailingSlash: "never"`. Trailing-slash 301 middleware remains in app code (query preserved). Validate in actual Cloudflare runtime.
+- Hono `authMiddleware` is scoped to `/api/auth/*`, `/api/workspaces/*`, and `/api/admin/*`, with a 30s bounded in-memory SHA-256 token cache (disabled in `test` mode).
+- Database migrations in `apps/api/migrations/` include `001`–`004` (`004_perf_indexes.cjs` adds query performance indexes).
+- Astro uses official `@astrojs/cloudflare` adapter, `trailingSlash: "never"`, `compressHTML: true`, and `export const prerender = true` on static routes (`/`, `/harga`, `/privasi`, `/syarat`, `/robots.txt`). Trailing-slash 301 middleware remains in app code (query preserved). Validate in actual Cloudflare runtime.
 - Webhook signature verification uses Web Crypto-compatible HMAC in Node; confirm in Workers runtime.
-- PDF generation (`pdf-lib`) is pure JS and should work in Workers; verify in Wrangler smoke test.
+- Invoice PDF generation uses `pdf-lib` directly in the browser (`apps/dashboard/src/lib/invoice-pdf.ts`, lazy-loaded) as well as server-side (`apps/api/src/lib/invoice-pdf.ts`); `pdf-lib` is pure JS and works in Workers.
+- Image uploads in `apps/dashboard` are losslessly optimized/resized in the browser (`apps/dashboard/src/lib/image-optimize.ts`) before hitting the API's 5MB limit, avoiding native C++ image dependencies on Workers.
 
 ## Local reproducible setup (no external resources)
 

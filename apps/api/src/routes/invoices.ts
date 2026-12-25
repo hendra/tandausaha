@@ -1,10 +1,8 @@
 import { Hono } from "hono";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import {
   invoiceSchema,
   paymentSchema,
   calculateInvoiceTotals,
-  formatIDR,
 } from "@tandausaha/shared";
 import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
@@ -12,6 +10,7 @@ import { query, withTransaction } from "../db/pool.js";
 import { audit } from "../lib/audit.js";
 import { randomToken, sha256 } from "../lib/crypto.js";
 import { enforceLimit } from "../lib/entitlements.js";
+import { renderInvoicePdf } from "../lib/invoice-pdf.js";
 
 export const invoiceRoutes = new Hono();
 invoiceRoutes.use("*", requireAuth);
@@ -86,6 +85,43 @@ function mapInvoice(row: any, lines: any[] = [], payments: any[] = []) {
   };
 }
 
+async function insertInvoiceLines(
+  tx: { query: (text: string, params: unknown[]) => Promise<unknown> },
+  invoiceId: string,
+  lines: { description: string; quantity: number; unitPriceMinor: number }[],
+) {
+  if (lines.length === 0) return;
+  const invoiceIds: string[] = [];
+  const positions: number[] = [];
+  const descriptions: string[] = [];
+  const quantities: number[] = [];
+  const unitPrices: number[] = [];
+  const lineTotals: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    invoiceIds.push(invoiceId);
+    positions.push(i);
+    descriptions.push(line.description);
+    quantities.push(line.quantity);
+    unitPrices.push(line.unitPriceMinor);
+    lineTotals.push(line.quantity * line.unitPriceMinor);
+  }
+  await tx.query(
+    `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price_minor, line_total_minor)
+     SELECT * FROM UNNEST($1::uuid[], $2::int[], $3::text[], $4::int[], $5::bigint[], $6::bigint[])`,
+    [invoiceIds, positions, descriptions, quantities, unitPrices, lineTotals],
+  );
+}
+
+async function ensureWorkspaceCustomer(workspaceId: string, customerId?: string | null) {
+  if (!customerId) return true;
+  const res = await query(`SELECT 1 FROM customers WHERE id=$1 AND workspace_id=$2`, [
+    customerId,
+    workspaceId,
+  ]);
+  return res.rows.length > 0;
+}
+
 async function loadInvoice(workspaceId: string, invoiceId: string) {
   const inv = await query(`SELECT * FROM invoices WHERE id=$1 AND workspace_id=$2`, [
     invoiceId,
@@ -93,14 +129,10 @@ async function loadInvoice(workspaceId: string, invoiceId: string) {
   ]);
   const row = inv.rows[0] as any;
   if (!row) return null;
-  const lines = await query(
-    `SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY position ASC`,
-    [invoiceId],
-  );
-  const payments = await query(
-    `SELECT * FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at DESC`,
-    [invoiceId],
-  );
+  const [lines, payments] = await Promise.all([
+    query(`SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY position ASC`, [invoiceId]),
+    query(`SELECT * FROM invoice_payments WHERE invoice_id=$1 ORDER BY paid_at DESC`, [invoiceId]),
+  ]);
   return mapInvoice(row, lines.rows, payments.rows);
 }
 
@@ -120,6 +152,15 @@ invoiceRoutes.get("/", requireWorkspaceMember(), async (c) => {
 
 invoiceRoutes.post("/", requireWorkspaceMember(["owner", "admin", "member"]), async (c) => {
   const m = c.get("membership")!;
+  const parsed = invoiceSchema.safeParse(await c.req.json());
+  if (!parsed.success)
+    return c.json(
+      {
+        ok: false,
+        error: { message: "Data invoice tidak valid.", details: parsed.error.flatten() },
+      },
+      400,
+    );
   const limit = await enforceLimit(m.workspaceId, "invoices");
   if (!limit.ok)
     return c.json(
@@ -131,16 +172,10 @@ invoiceRoutes.post("/", requireWorkspaceMember(["owner", "admin", "member"]), as
       },
       403,
     );
-  const parsed = invoiceSchema.safeParse(await c.req.json());
-  if (!parsed.success)
-    return c.json(
-      {
-        ok: false,
-        error: { message: "Data invoice tidak valid.", details: parsed.error.flatten() },
-      },
-      400,
-    );
   const d = parsed.data;
+  if (!(await ensureWorkspaceCustomer(m.workspaceId, d.customerId))) {
+    return c.json({ ok: false, error: { message: "Pelanggan tidak ditemukan di workspace ini." } }, 400);
+  }
   const totals = computeTotals(d.lines, d.discountMinor, d.taxPercent);
   const id = crypto.randomUUID();
   await withTransaction(async (tx) => {
@@ -166,20 +201,7 @@ invoiceRoutes.post("/", requireWorkspaceMember(["owner", "admin", "member"]), as
         c.get("user")!.id,
       ],
     );
-    for (let i = 0; i < d.lines.length; i++) {
-      const line = d.lines[i]!;
-      await tx.query(
-        `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price_minor, line_total_minor) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [
-          id,
-          i,
-          line.description,
-          line.quantity,
-          line.unitPriceMinor,
-          line.quantity * line.unitPriceMinor,
-        ],
-      );
-    }
+    await insertInvoiceLines(tx, id, d.lines);
   });
   const inv = await loadInvoice(m.workspaceId, id);
   await audit({
@@ -215,6 +237,9 @@ invoiceRoutes.put(
         400,
       );
     const d = parsed.data;
+    if (!(await ensureWorkspaceCustomer(m.workspaceId, d.customerId))) {
+      return c.json({ ok: false, error: { message: "Pelanggan tidak ditemukan di workspace ini." } }, 400);
+    }
     const totals = computeTotals(d.lines, d.discountMinor, d.taxPercent);
     const updated = await withTransaction(async (tx) => {
       const cur = await tx.query(
@@ -257,20 +282,7 @@ invoiceRoutes.put(
         ],
       );
       await tx.query(`DELETE FROM invoice_lines WHERE invoice_id=$1`, [invoiceId]);
-      for (let i = 0; i < d.lines.length; i++) {
-        const line = d.lines[i]!;
-        await tx.query(
-          `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price_minor, line_total_minor) VALUES ($1,$2,$3,$4,$5,$6)`,
-          [
-            invoiceId,
-            i,
-            line.description,
-            line.quantity,
-            line.unitPriceMinor,
-            line.quantity * line.unitPriceMinor,
-          ],
-        );
-      }
+      await insertInvoiceLines(tx, invoiceId, d.lines);
       return true;
     }).catch((e: Error) => ({ error: e.message }));
     if (updated && typeof updated === "object" && "error" in updated)
@@ -395,20 +407,7 @@ invoiceRoutes.post(
           c.get("user")!.id,
         ],
       );
-      for (let i = 0; i < source.lines.length; i++) {
-        const line = source.lines[i]!;
-        await tx.query(
-          `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price_minor, line_total_minor) VALUES ($1,$2,$3,$4,$5,$6)`,
-          [
-            newId,
-            i,
-            line.description,
-            line.quantity,
-            line.unitPriceMinor,
-            line.quantity * line.unitPriceMinor,
-          ],
-        );
-      }
+      await insertInvoiceLines(tx, newId, source.lines);
     });
     await audit({
       actorUserId: c.get("user")!.id,
@@ -556,112 +555,14 @@ invoiceRoutes.get("/:invoiceId/pdf", requireWorkspaceMember(), async (c) => {
     phone: "",
   };
 
-  const pdf = await PDFDocument.create();
-  const page = pdf.addPage([595.28, 841.89]); // A4
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const { height } = page.getSize();
-  let y = height - 50;
-  const draw = (text: string, x: number, size = 10, f = font, color = rgb(0.1, 0.1, 0.1)) => {
-    page.drawText(String(text ?? ""), { x, y, size, font: f, color });
-  };
-
-  draw(business.name || "TandaUsaha", 50, 18, bold);
-  y -= 18;
-  draw(business.address || "", 50, 9);
-  y -= 12;
-  draw([business.email, business.phone].filter(Boolean).join(" | "), 50, 9);
-  y -= 30;
-  draw("INVOICE", 50, 20, bold, rgb(0.1, 0.35, 0.2));
-  y -= 16;
-  draw(`Nomor: ${inv.invoiceNumber ?? "(draft)"}`, 50, 10);
-  y -= 14;
-  draw(`Status: ${inv.status}`, 50, 10);
-  y -= 14;
-  draw(`Tanggal terbit: ${inv.issueDate}`, 50, 10);
-  y -= 14;
-  draw(`Jatuh tempo: ${inv.dueDate}`, 50, 10);
-
-  y -= 24;
-  draw("Tagihan kepada:", 50, 10, bold);
-  y -= 14;
-  draw(inv.customerName, 50, 10);
-  y -= 14;
-  draw(inv.customerEmail || "", 50, 9);
-  y -= 14;
-  draw(inv.customerAddress || "", 50, 9);
-
-  y -= 24;
-  draw("Deskripsi", 50, 9, bold);
-  draw("Qty", 320, 9, bold);
-  draw("Harga", 370, 9, bold);
-  draw("Jumlah", 470, 9, bold);
-  y -= 8;
-  page.drawLine({
-    start: { x: 50, y },
-    end: { x: 545, y },
-    thickness: 0.5,
-    color: rgb(0.7, 0.7, 0.7),
-  });
-  y -= 14;
-  for (const line of inv.lines) {
-    if (y < 120) {
-      y = 120;
-      break;
-    } // simple single-page guard
-    draw(line.description.slice(0, 45), 50, 9);
-    draw(String(line.quantity), 320, 9);
-    draw(formatIDR(line.unitPriceMinor), 370, 9);
-    draw(formatIDR(line.lineTotalMinor), 470, 9);
-    y -= 14;
-  }
-  y -= 8;
-  page.drawLine({
-    start: { x: 350, y },
-    end: { x: 545, y },
-    thickness: 0.5,
-    color: rgb(0.7, 0.7, 0.7),
-  });
-  y -= 16;
-  draw("Subtotal", 370, 9);
-  draw(formatIDR(inv.subtotalMinor), 470, 9);
-  y -= 14;
-  draw("Diskon", 370, 9);
-  draw(`-${formatIDR(inv.discountMinor)}`, 470, 9);
-  y -= 14;
-  draw(`Pajak (${inv.taxPercent}%)`, 370, 9);
-  draw(formatIDR(inv.taxMinor), 470, 9);
-  y -= 16;
-  draw("Total", 370, 11, bold);
-  draw(formatIDR(inv.totalMinor), 470, 11, bold);
-  y -= 14;
-  draw("Dibayar", 370, 9);
-  draw(formatIDR(inv.amountPaidMinor), 470, 9);
-  y -= 14;
-  draw("Sisa", 370, 9, bold);
-  draw(formatIDR(Math.max(0, inv.totalMinor - inv.amountPaidMinor)), 470, 9, bold);
-
-  if (inv.notes) {
-    y -= 30;
-    draw("Catatan:", 50, 9, bold);
-    y -= 14;
-    draw(inv.notes.slice(0, 120), 50, 9);
-  }
-  y = 50;
-  draw(
-    "Dokumen ini dibuat oleh TandaUsaha. Ini bukan faktur pajak dan bukan tanda tangan elektronik.",
-    50,
-    8,
-    font,
-    rgb(0.4, 0.4, 0.4),
-  );
-
-  const bytes = await pdf.save();
+  const bytes = await renderInvoicePdf({ invoice: inv, business });
+  const safeFilename = (inv.invoiceNumber ?? "invoice-draft").replace(/[^a-zA-Z0-9._-]/g, "_");
   return new Response(new Uint8Array(bytes), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${inv.invoiceNumber ?? "invoice-draft"}.pdf"`,
+      "Content-Disposition": `inline; filename="${safeFilename}.pdf"`,
+      "Cache-Control": "private, no-store",
     },
   });
 });

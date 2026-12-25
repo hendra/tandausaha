@@ -3,6 +3,14 @@ import cloudflare from "@astrojs/cloudflare";
 
 export default defineConfig({
   output: "server",
+  compressHTML: true,
+  build: {
+    inlineStylesheets: "auto",
+  },
+  prefetch: {
+    prefetchAll: false,
+    defaultStrategy: "hover",
+  },
   adapter: cloudflare({
     imageService: "compile",
   }),

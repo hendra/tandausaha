@@ -13,9 +13,30 @@ try {
 } catch { notFound = true; }
 if (notFound || !business) {
   Astro.response.status = 404;
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
 }
 const wa = business?.whatsapp?.replace(/[^0-9]/g, '');
-const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent('Halo, saya melihat profil Anda di TandaUsaha.')}` : null;
+const encodeContact = (val: string) => {
+  const rev = val.split('').reverse().join('');
+  const bytes = new TextEncoder().encode(rev);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+const maskEmail = (email: string) => {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+};
+const waToken = wa ? encodeContact(wa) : null;
+const phoneToken = business?.phone ? encodeContact(String(business.phone)) : null;
+const emailToken = business?.email ? encodeContact(String(business.email)) : null;
+const safeWebsite =
+  typeof business?.website === 'string' && /^https?:\/\//i.test(business.website.trim())
+    ? business.website.trim()
+    : null;
 const title = business ? `${business.name} - TandaUsaha` : 'Profil tidak ditemukan - TandaUsaha';
 const desc = business ? (business.description || `Profil bisnis ${business.name} di TandaUsaha.`).slice(0, 160) : 'Profil bisnis tidak ditemukan.';
 const jsonLd = business ? {
@@ -24,85 +45,207 @@ const jsonLd = business ? {
   name: business.name,
   description: business.description || undefined,
   url: `${appBase}/${business.slug}`,
-  telephone: business.phone || undefined,
-  email: business.email || undefined,
   address: business.address ? { '@type': 'PostalAddress', streetAddress: business.address, addressLocality: business.location || undefined, addressCountry: 'ID' } : undefined,
   image: business.logoUrl || undefined,
 } : null;
 ---
 <Base title={title} description={desc}>
-  {business && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} slot="head" />}
-  <section class="section">
+  {business && jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} slot="head" />}
+  <section class="section" style="padding-top:28px">
     <div class="container">
+      <div style="margin-bottom:16px">
+        <a class="small" style="font-weight:700;color:var(--muted)" href="/direktori">← Kembali ke direktori</a>
+      </div>
+
       {!business ? (
-        <div class="card"><h1 style="font-size:32px">Profil tidak ditemukan</h1><p class="muted">Halaman bisnis ini tidak tersedia atau belum dipublikasikan.</p><a class="btn btn-secondary" href="/direktori">Kembali ke direktori</a></div>
+        <div class="card" style="text-align:center;padding:40px 24px">
+          <h1 style="font-size:clamp(24px,4vw,32px);margin-bottom:8px">Profil tidak ditemukan</h1>
+          <p class="muted" style="margin:0 auto 20px;max-width:420px">Halaman bisnis ini tidak tersedia atau belum dipublikasikan.</p>
+          <a class="btn btn-primary" href="/direktori">Jelajahi direktori usaha</a>
+        </div>
       ) : (
-        <div class="stack" style="display:flex;flex-direction:column;gap:20px">
+        <div class="stack" style="display:flex;flex-direction:column;gap:22px">
           <div class="profile-hero">
-            {business.coverUrl ? <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} /> : <div class="profile-cover"></div>}
+            {business.coverUrl ? (
+              <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} decoding="async" />
+            ) : (
+              <div class="profile-cover"></div>
+            )}
             <div class="profile-body">
               <div class="profile-head">
                 <div class="profile-id">
-                  {business.logoUrl ? <img class="avatar" src={business.logoUrl} alt={`Logo ${business.name}`} /> : <div class="avatar" style="display:grid;place-items:center;font-weight:800;color:#2b6a4a;font-size:24px">{business.name.slice(0,1)}</div>}
+                  {business.logoUrl ? (
+                    <img class="avatar" src={business.logoUrl} alt={`Logo ${business.name}`} decoding="async" />
+                  ) : (
+                    <div class="avatar" style="display:grid;place-items:center;font-weight:800;color:var(--brand-dark);font-size:24px">
+                      {(business.name?.trim()[0] || 'T').toUpperCase()}
+                    </div>
+                  )}
                   <div>
-                    <p class="eyebrow" style="margin-bottom:8px">Profil bisnis</p>
-                    <h1 style="font-size:36px;margin-bottom:6px">{business.name}</h1>
-                    <div class="muted">{business.category || 'Usaha'}{business.location ? ` · ${business.location}` : ''}</div>
-                    <div style="margin-top:10px">
-                      <span class="pill">Informasi dinyatakan pemilik usaha</span>
-                      {business.verificationBadge === 'documents_reviewed' && <span class="pill" style="background:#e6f4ec;color:#1f6a45">Dokumen ditinjau TandaUsaha</span>}
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+                      <span class="pill" style="margin:0">Profil bisnis</span>
+                      {business.verificationBadge === 'documents_reviewed' && (
+                        <span class="pill" style="margin:0;background:rgba(255,194,75,.28);color:#8a5a00">
+                          Dokumen ditinjau TandaUsaha
+                        </span>
+                      )}
+                    </div>
+                    <h1 style="font-size:clamp(24px,5vw,36px);margin-bottom:4px">{business.name}</h1>
+                    <div class="muted" style="font-size:14.5px;font-weight:600">
+                      {business.category || 'Usaha'}{business.location ? ` · ${business.location}` : ''}
                     </div>
                   </div>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap">
-                  {waLink && <a class="btn btn-primary" href={waLink} target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>}
-                  {business.phone && <a class="btn btn-secondary" href={`tel:${business.phone}`}>Telepon</a>}
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                  {waToken && (
+                    <button type="button" class="btn btn-primary" data-action-contact="wa" data-c={waToken}>
+                      Chat WhatsApp
+                    </button>
+                  )}
+                  {phoneToken && (
+                    <button type="button" class="btn btn-secondary" data-action-contact="tel" data-c={phoneToken}>
+                      Telepon
+                    </button>
+                  )}
                 </div>
               </div>
-              {business.description && <p style="margin:18px 0 0;color:#3f4d46;max-width:800px">{business.description}</p>}
+
+              {business.description && (
+                <p style="margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);max-width:800px;line-height:1.65">
+                  {business.description}
+                </p>
+              )}
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px">
+          <div class="profile-layout">
             <div class="card">
-              <h2 style="font-size:24px">Katalog</h2>
-              {business.catalog.length === 0 ? <p class="muted">Belum ada item katalog.</p> : (
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px">
+                <h2 style="font-size:22px;margin:0">Katalog</h2>
+                {business.catalog.length > 0 && (
+                  <span class="badge">{business.catalog.length} item</span>
+                )}
+              </div>
+
+              {business.catalog.length === 0 ? (
+                <p class="muted">Belum ada item katalog yang ditampilkan.</p>
+              ) : (
                 <div class="catalog-grid">
                   {business.catalog.map((item: any) => (
-                    <div class="catalog-item">
-                      {item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" /> : <div style="height:170px;background:#f2f5f3"></div>}
-                      <div class="pad">
-                        <div style="font-weight:700;margin-bottom:4px">{item.name}</div>
-                        <div class="small muted" style="margin-bottom:8px">{item.description}</div>
-                        <div style="font-weight:700;color:#1f6a45">{item.priceMinor === null ? 'Hubungi untuk harga' : formatIDR(item.priceMinor)}</div>
+                    <div class="catalog-item" style="display:flex;flex-direction:column">
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          style="height:150px;background:var(--brand-soft);display:grid;place-items:center;font-weight:800;font-size:28px;color:var(--brand-dark)"
+                        >
+                          {(item.name?.trim()[0] || 'P').toUpperCase()}
+                        </div>
+                      )}
+                      <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+                        <div>
+                          <div style="font-weight:800;font-size:15px;margin-bottom:4px">{item.name}</div>
+                          {item.description && (
+                            <div class="small muted" style="line-height:1.5">{item.description}</div>
+                          )}
+                        </div>
+                        <div style="font-weight:800;color:var(--brand-dark)">
+                          {item.priceMinor === null ? 'Hubungi untuk harga' : formatIDR(item.priceMinor)}
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               )}
             </div>
+
             <div style="display:flex;flex-direction:column;gap:16px">
               <div class="card">
-                <h3 style="margin-top:0">Kontak & info</h3>
-                {business.address && <p class="small"><strong>Alamat:</strong><br/>{business.address}</p>}
-                {business.openingHours && <p class="small"><strong>Jam buka:</strong><br/>{business.openingHours}</p>}
-                {business.email && <p class="small"><strong>Email:</strong><br/><a href={`mailto:${business.email}`}>{business.email}</a></p>}
-                {business.website && <p class="small"><strong>Website:</strong><br/><a href={business.website} target="_blank" rel="noopener noreferrer">{business.website}</a></p>}
-                {business.instagram && <p class="small"><strong>Instagram:</strong><br/>{business.instagram}</p>}
-                {business.tiktok && <p class="small"><strong>TikTok:</strong><br/>{business.tiktok}</p>}
+                <h3 style="margin:0 0 14px">Kontak &amp; info</h3>
+                <dl style="margin:0;display:flex;flex-direction:column;gap:12px">
+                  {business.address && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">Alamat</dt>
+                      <dd style="margin:2px 0 0;font-size:14px;line-height:1.5">{business.address}</dd>
+                    </div>
+                  )}
+                  {business.openingHours && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">Jam buka</dt>
+                      <dd style="margin:2px 0 0;font-size:14px">{business.openingHours}</dd>
+                    </div>
+                  )}
+                  {emailToken && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">Email</dt>
+                      <dd style="margin:4px 0 0;font-size:14px">
+                        <span data-email-slot>
+                          <span>{maskEmail(String(business.email))}</span>{' '}
+                          <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px;padding:3px 10px;font-size:12px" data-reveal-email={emailToken}>
+                            Tampilkan
+                          </button>
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+                  {safeWebsite && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">Website</dt>
+                      <dd style="margin:2px 0 0;font-size:14px">
+                        <a href={safeWebsite} target="_blank" rel="noopener dofollow">{safeWebsite}</a>
+                      </dd>
+                    </div>
+                  )}
+                  {business.instagram && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">Instagram</dt>
+                      <dd style="margin:2px 0 0;font-size:14px">{business.instagram}</dd>
+                    </div>
+                  )}
+                  {business.tiktok && (
+                    <div>
+                      <dt class="small muted" style="font-weight:700">TikTok</dt>
+                      <dd style="margin:2px 0 0;font-size:14px">{business.tiktok}</dd>
+                    </div>
+                  )}
+                </dl>
               </div>
+
               <div class="card">
-                <h3 style="margin-top:0">Transparansi</h3>
-                <p class="small muted">Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan absolut, atau persetujuan pemerintah.</p>
-                {business.verificationReviewedAt && <p class="small muted">Review terakhir: {new Date(business.verificationReviewedAt).toLocaleDateString('id-ID')}</p>}
+                <h3 style="margin:0 0 8px">Transparansi</h3>
+                <p class="small muted" style="line-height:1.55">
+                  Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan absolut, atau persetujuan pemerintah.
+                </p>
+                {business.verificationReviewedAt && (
+                  <p class="small muted" style="margin-top:8px">
+                    Review terakhir: {new Date(business.verificationReviewedAt).toLocaleDateString('id-ID')}
+                  </p>
+                )}
               </div>
+
               <div class="card">
-                <h3 style="margin-top:0">Laporkan profil</h3>
-                <p class="small muted">Laporkan jika profil ini melanggar atau menyamar.</p>
+                <h3 style="margin:0 0 6px">Laporkan profil</h3>
+                <p class="small muted" style="margin-bottom:12px">Laporkan jika profil ini melanggar atau menyamar.</p>
                 <form id="report-form">
-                  <textarea name="reason" required minlength="10" placeholder="Jelaskan alasan laporan..." style="width:100%;padding:10px;border:1px solid #ccd8d1;border-radius:10px;font:inherit;min-height:90px"></textarea>
-                  <input name="reporterEmail" type="email" placeholder="Email Anda (opsional)" style="width:100%;padding:10px;border:1px solid #ccd8d1;border-radius:10px;font:inherit;margin-top:8px" />
-                  <button class="btn btn-secondary" style="margin-top:10px" type="submit">Kirim laporan</button>
+                  <textarea
+                    name="reason"
+                    required
+                    minlength="10"
+                    maxlength="2000"
+                    placeholder="Jelaskan alasan laporan..."
+                    style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;min-height:90px"
+                  ></textarea>
+                  <input
+                    name="reporterEmail"
+                    type="email"
+                    maxlength="254"
+                    placeholder="Email Anda (opsional)"
+                    style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;margin-top:8px"
+                  />
+                  <button class="btn btn-secondary btn-sm" style="margin-top:10px;width:100%" type="submit">
+                    Kirim laporan
+                  </button>
                   <p id="report-msg" class="small muted" style="margin-top:8px"></p>
                 </form>
               </div>
@@ -114,14 +257,56 @@ const jsonLd = business ? {
   </section>
   {business && (
     <script define:vars={{ apiBase, slug: business.slug }}>
+      const decodeContact = (token) => {
+        try {
+          const bin = atob(token);
+          const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+          return new TextDecoder().decode(bytes).split('').reverse().join('');
+        } catch {
+          return '';
+        }
+      };
+
+      document.querySelectorAll('[data-action-contact]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const kind = btn.getAttribute('data-action-contact');
+          const token = btn.getAttribute('data-c') || '';
+          const val = decodeContact(token);
+          if (!val) return;
+          if (kind === 'wa') {
+            const url = `https://wa.me/${val}?text=${encodeURIComponent('Halo, saya melihat profil Anda di TandaUsaha.')}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+          } else if (kind === 'tel') {
+            window.location.href = `tel:${val}`;
+          }
+        });
+      });
+
+      const revealBtn = document.querySelector('[data-reveal-email]');
+      revealBtn?.addEventListener('click', () => {
+        const token = revealBtn.getAttribute('data-reveal-email') || '';
+        const email = decodeContact(token);
+        const slot = document.querySelector('[data-email-slot]');
+        if (!email || !slot) return;
+        const a = document.createElement('a');
+        a.href = `mailto:${email}`;
+        a.textContent = email;
+        slot.replaceChildren(a);
+      });
+
       const form = document.getElementById('report-form');
       form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(form);
         const msg = document.getElementById('report-msg');
+        const reason = String(fd.get('reason') ?? '').trim();
+        if (reason.length < 10) {
+          msg.textContent = 'Alasan laporan minimal 10 karakter.';
+          return;
+        }
         msg.textContent = 'Mengirim...';
         try {
-          const res = await fetch(`${apiBase}/api/public/business/${slug}/report`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ reason: fd.get('reason'), reporterEmail: fd.get('reporterEmail') }) });
+          const res = await fetch(`${apiBase}/api/public/business/${slug}/report`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ reason, reporterEmail: String(fd.get('reporterEmail') ?? '').trim() }) });
           const json = await res.json();
           msg.textContent = json.ok ? 'Laporan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim laporan.');
           if (json.ok) form.reset();

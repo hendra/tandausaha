@@ -10,6 +10,7 @@ try {
   if (json.ok) inv = json.data;
 } catch {}
 if (!inv) Astro.response.status = 404;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <Base title={inv ? `Invoice ${inv.invoiceNumber ?? ''} - TandaUsaha` : 'Invoice tidak ditemukan'} description="Tampilan invoice pelanggan TandaUsaha." noindex={true}>
   <section class="section">
@@ -25,7 +26,7 @@ if (!inv) Astro.response.status = 404;
               <div class="muted">{inv.business.name}</div>
               <div class="small muted">{inv.business.address}</div>
             </div>
-            <div style="text-align:right">
+            <div class="inv-meta">
               <div class="badge">{inv.status}</div>
               <div class="small muted" style="margin-top:8px">Terbit: {String(inv.issueDate).slice(0,10)}</div>
               <div class="small muted">Jatuh tempo: {String(inv.dueDate).slice(0,10)}</div>
@@ -39,9 +40,9 @@ if (!inv) Astro.response.status = 404;
           </div>
           <div style="overflow-x:auto">
             <table style="width:100%;border-collapse:collapse">
-              <thead><tr><th style="text-align:left;padding:10px;border-bottom:1px solid #dbe6df">Deskripsi</th><th style="text-align:left;padding:10px;border-bottom:1px solid #dbe6df">Qty</th><th style="text-align:left;padding:10px;border-bottom:1px solid #dbe6df">Harga</th><th style="text-align:left;padding:10px;border-bottom:1px solid #dbe6df">Jumlah</th></tr></thead>
+              <thead><tr><th style="text-align:left;padding:10px;border-bottom:1px solid var(--line)">Deskripsi</th><th style="text-align:left;padding:10px;border-bottom:1px solid var(--line)">Qty</th><th style="text-align:left;padding:10px;border-bottom:1px solid var(--line)">Harga</th><th style="text-align:left;padding:10px;border-bottom:1px solid var(--line)">Jumlah</th></tr></thead>
               <tbody>
-                {inv.lines.map((l:any) => <tr><td style="padding:10px;border-bottom:1px solid #eef2ef">{l.description}</td><td style="padding:10px;border-bottom:1px solid #eef2ef">{l.quantity}</td><td style="padding:10px;border-bottom:1px solid #eef2ef">{formatIDR(l.unitPriceMinor)}</td><td style="padding:10px;border-bottom:1px solid #eef2ef">{formatIDR(l.lineTotalMinor)}</td></tr>)}
+                {inv.lines.map((l:any) => <tr><td style="padding:10px;border-bottom:1px solid var(--line)">{l.description}</td><td style="padding:10px;border-bottom:1px solid var(--line)">{l.quantity}</td><td style="padding:10px;border-bottom:1px solid var(--line)">{formatIDR(l.unitPriceMinor)}</td><td style="padding:10px;border-bottom:1px solid var(--line)">{formatIDR(l.lineTotalMinor)}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -49,7 +50,7 @@ if (!inv) Astro.response.status = 404;
             <div style="display:flex;justify-content:space-between;padding:6px 0"><span class="muted">Subtotal</span><span>{formatIDR(inv.subtotalMinor)}</span></div>
             <div style="display:flex;justify-content:space-between;padding:6px 0"><span class="muted">Diskon</span><span>-{formatIDR(inv.discountMinor)}</span></div>
             <div style="display:flex;justify-content:space-between;padding:6px 0"><span class="muted">Pajak ({inv.taxPercent}%)</span><span>{formatIDR(inv.taxMinor)}</span></div>
-            <div style="display:flex;justify-content:space-between;padding:8px 0;font-weight:800;border-top:1px solid #dbe6df"><span>Total</span><span>{formatIDR(inv.totalMinor)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding:8px 0;font-weight:800;border-top:1px solid var(--line)"><span>Total</span><span>{formatIDR(inv.totalMinor)}</span></div>
             <div style="display:flex;justify-content:space-between;padding:6px 0"><span class="muted">Dibayar</span><span>{formatIDR(inv.amountPaidMinor)}</span></div>
             <div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700"><span>Sisa</span><span>{formatIDR(Math.max(0, inv.totalMinor - inv.amountPaidMinor))}</span></div>
           </div>

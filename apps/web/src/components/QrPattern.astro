@@ -1,0 +1,20 @@
+---
+interface Props {
+  size?: number;
+}
+
+const { size = 72 } = Astro.props;
+
+// Deterministic 9x9 QR pattern matching the sample design
+const cells: boolean[] = [];
+let seed = 42;
+for (let i = 0; i < 81; i++) {
+  seed = (seed * 37 + 11) % 97;
+  cells.push(seed % 2 === 0);
+}
+---
+<div aria-hidden="true" class="tu-qr" style={`width:${size}px;height:${size}px`}>
+  {cells.map((on) => (
+    <span class={`tu-qr-cell ${on ? 'tu-qr-cell--on' : ''}`}></span>
+  ))}
+</div>

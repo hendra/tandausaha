@@ -33,6 +33,28 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return json.data;
 }
 
+export async function openApiBlob(path: string, filename?: string): Promise<void> {
+  const headers = await authHeaders();
+  const res = await fetch(`${BASE}${path}`, { headers });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as ApiResult<unknown> | null;
+    const msg = json && !json.ok ? json.error.message : `Gagal mengunduh berkas (${res.status})`;
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (!win) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename ?? "dokumen";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function getError(err: unknown): string {
   return err instanceof Error ? err.message : "Terjadi kesalahan.";
 }

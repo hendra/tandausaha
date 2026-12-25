@@ -48,7 +48,14 @@ export const businessProfileSchema = z.object({
   whatsapp: z.string().trim().max(30).optional().default(""),
   phone: z.string().trim().max(30).optional().default(""),
   email: z.string().trim().email().optional().or(z.literal("")).default(""),
-  website: z.string().trim().url().optional().or(z.literal("")).default(""),
+  website: z
+    .string()
+    .trim()
+    .url()
+    .refine((v) => /^https?:\/\//i.test(v), "URL harus diawali http:// atau https://")
+    .optional()
+    .or(z.literal(""))
+    .default(""),
   instagram: z.string().trim().max(100).optional().default(""),
   facebook: z.string().trim().max(100).optional().default(""),
   tiktok: z.string().trim().max(100).optional().default(""),

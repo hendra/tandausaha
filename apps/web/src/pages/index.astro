@@ -1,65 +1,840 @@
 ---
-import Base from '../layouts/Base.astro';
+export const prerender = true;
+import BaseHead from '../components/BaseHead.astro';
+import Icon, { type IconName } from '../components/Icon.astro';
+import QrPattern from '../components/QrPattern.astro';
+import '../styles/homepage.css';
+
 const dash = import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173';
+const site = import.meta.env.PUBLIC_APP_URL ?? 'https://tandausaha.id';
+
+const TRUST = [
+  'Gratis untuk memulai',
+  'Tanpa domain & hosting sendiri',
+  'Siap dibagikan ke WhatsApp & medsos',
+];
+
+const STATS = [
+  ['1 tautan', 'profil, katalog & kontak'],
+  ['3 fitur inti', 'halaman, invoice, WhatsApp'],
+  ['QR code', 'siap cetak & dibagikan'],
+  ['Rp0', 'untuk mulai membuat profil'],
+];
+
+const PROBLEMS: { icon: IconName; title: string; body: string }[] = [
+  {
+    icon: 'search-x',
+    title: 'Tidak ditemukan saat dicari pelanggan',
+    body: 'Calon pembeli mengetik nama usaha Anda di Google atau media sosial, tetapi hanya menemukan akun lama atau informasi yang terpotong.',
+  },
+  {
+    icon: 'help-circle',
+    title: 'Pelanggan ragu usaha masih buka',
+    body: 'Tanpa jam operasional, lokasi jelas, dan katalog harga yang transparan, calon pembeli menunda bertanya — lalu memilih kompetitor.',
+  },
+  {
+    icon: 'message-circle',
+    title: 'Kontak dan info produk tersebar',
+    body: 'Nomor WhatsApp dan daftar harga terselip di chat lama atau tangkapan layar. Setiap pertanyaan baru membuat Anda menjelaskan ulang dari awal.',
+  },
+];
+
+const FEATURES: { id: string; icon: IconName; title: string; body: string; points: string[] }[] = [
+  {
+    id: 'halaman',
+    icon: 'store',
+    title: 'Halaman bisnis online',
+    body: 'Profil publik profesional dengan alamat tandausaha.id/nama-usaha, katalog produk, jam buka, lokasi, dan QR code.',
+    points: [
+      'Slug unik tandausaha.id/nama-usaha yang mudah diingat',
+      'Katalog layanan & daftar harga rapi dalam satu halaman',
+      'QR code usaha otomatis untuk dicetak di kemasan & kasir',
+    ],
+  },
+  {
+    id: 'invoice',
+    icon: 'receipt',
+    title: 'Invoice digital UMKM',
+    body: 'Buat tagihan usaha yang rapi, catat status pembayaran, dan kirim tautan invoice aman langsung ke pelanggan.',
+    points: [
+      'Tagihan profesional tanpa repot mengatur spreadsheet',
+      'Riwayat pembayaran dan status lunas mudah dilacak',
+      'Tautan invoice aman yang siap dibuka dari HP pelanggan',
+    ],
+  },
+  {
+    id: 'wa',
+    icon: 'message-circle',
+    title: 'WhatsApp & verifikasi usaha',
+    body: 'Tombol chat WhatsApp langsung dari halaman profil, inbox pengembangan, dan pengajuan verifikasi yang transparan.',
+    points: [
+      'Pelanggan langsung chat WhatsApp tanpa menyimpan nomor',
+      'Pesan masuk terhubung ke konteks katalog & usaha Anda',
+      'Alur pengajuan verifikasi profil bisnis yang jelas',
+    ],
+  },
+];
+
+const AUDIENCE: { img: string; alt: string; icon: IconName; title: string; body: string }[] = [
+  {
+    img: '/images/umkm.webp',
+    alt: 'Pemilik UMKM Indonesia melayani pelanggan di toko usahanya',
+    icon: 'store',
+    title: 'Untuk UMKM & toko lokal',
+    body: 'Bangun kepercayaan sejak pencarian pertama dengan profil usaha lengkap, katalog harga, jam buka, dan tombol WhatsApp.',
+  },
+  {
+    img: '/images/freelancer.webp',
+    alt: 'Freelancer Indonesia bekerja dengan laptop untuk mengelola klien',
+    icon: 'file-text',
+    title: 'Untuk freelancer & pekerja lepas',
+    body: 'Tampilkan portofolio layanan dalam satu tautan, kirim invoice digital rapi, dan kelola data klien dalam satu workspace.',
+  },
+  {
+    img: '/images/team.webp',
+    alt: 'Tim kecil bisnis Indonesia berkolaborasi mengelola operasional',
+    icon: 'users',
+    title: 'Untuk tim & usaha berkembang',
+    body: 'Undang anggota tim, atur hak akses peran, dan kelola profil bisnis serta penagihan bersama secara terstruktur.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Apa itu TandaUsaha?',
+    a: 'TandaUsaha adalah platform identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia. Dalam satu tautan tandausaha.id/nama-usaha, usaha Anda memiliki halaman profil publik, katalog produk atau layanan, jam buka, lokasi, invoice digital, QR code, dan tombol WhatsApp.',
+  },
+  {
+    q: 'Berapa biaya membuat profil bisnis di TandaUsaha?',
+    a: 'Anda bisa mulai gratis (Rp0) untuk mendaftar, melengkapi profil usaha, dan membagikan tautan bisnis serta QR code Anda. Fitur operasional tambahan dapat diaktifkan sesuai pertumbuhan usaha.',
+  },
+  {
+    q: 'Apakah TandaUsaha merupakan sertifikasi resmi pemerintah?',
+    a: 'Bukan. TandaUsaha tidak menerbitkan atau mengklaim sertifikasi resmi pemerintah. TandaUsaha adalah alat identitas digital untuk membantu usaha tampil kredibel, informatif, dan mudah dihubungi, sementara Anda memegang kendali penuh atas data usaha Anda.',
+  },
+  {
+    q: 'Siapa yang paling cocok menggunakan TandaUsaha?',
+    a: 'TandaUsaha dirancang untuk pemilik UMKM, kedai, toko lokal, penyedia jasa, freelancer, dan tim kecil di Indonesia yang ingin tampil profesional di internet tanpa perlu membeli domain atau membangun website dari nol.',
+  },
+  {
+    q: 'Bagaimana pelanggan menemukan dan menghubungi usaha saya?',
+    a: 'Bagikan tautan tandausaha.id/nama-usaha atau QR code usaha Anda di bio Instagram, TikTok, status WhatsApp, Google Maps, kemasan produk, dan etalase toko. Usaha Anda juga dapat tampil di Direktori TandaUsaha agar pelanggan langsung melihat katalog dan menghubungi WhatsApp Anda.',
+  },
+];
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQS.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+};
+
+const orgSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'TandaUsaha',
+  url: site,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
+  inLanguage: 'id-ID',
+  description:
+    'Platform identitas digital untuk UMKM dan bisnis lokal Indonesia dengan halaman profil publik, katalog layanan, invoice digital, QR code, dan tautan WhatsApp.',
+};
 ---
-<Base title="TandaUsaha - Identitas digital untuk usaha Anda" description="Buat halaman bisnis, terima kontak pelanggan, kelola invoice, dan kembangkan kehadiran digital usaha Anda dengan TandaUsaha.">
-  <section class="hero">
-    <div class="container hero-grid">
-      <div>
-        <span class="eyebrow">Untuk UMKM & bisnis lokal Indonesia</span>
-        <h1>Identitas digital untuk usaha Anda.</h1>
-        <p class="lead">TandaUsaha membantu bisnis tampil profesional dengan halaman publik, katalog layanan, invoice, dan alat komunikasi pelanggan dalam satu tempat.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href={`${dash}/daftar`}>Buat profil bisnis</a>
-          <a class="btn btn-secondary" href="/direktori">Lihat direktori usaha</a>
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <BaseHead
+      title="TandaUsaha — Identitas Digital, Profil Bisnis & Invoice UMKM Indonesia"
+      description="Buat halaman profil bisnis online tandausaha.id/nama-usaha secara gratis. Lengkapi katalog, jam buka, QR code, invoice digital, dan tombol WhatsApp dalam satu tautan."
+    >
+      <script type="application/ld+json" set:html={JSON.stringify(orgSchema).replace(/</g, '\\u003c')} />
+      <script type="application/ld+json" set:html={JSON.stringify(faqSchema).replace(/</g, '\\u003c')} />
+    </BaseHead>
+  </head>
+  <body class="tu-home-body">
+    <div class="tu-shell">
+      <header class="tu-header">
+        <div class="tu-wrap tu-header-inner">
+          <a href="#atas" aria-label="TandaUsaha — ke atas" class="tu-logo">
+            <span class="tu-logo-mark">
+              T
+              <span aria-hidden="true" class="tu-logo-dot"></span>
+            </span>
+            <span class="tu-logo-text">TandaUsaha</span>
+          </a>
+          <nav class="tu-nav" aria-label="Navigasi utama">
+            <a class="tu-nav-link" href="/direktori">Direktori</a>
+            <a class="tu-nav-link" href="/harga">Harga</a>
+            <a class="tu-nav-link tu-nav-hide-xs" href="#fitur">Fitur</a>
+            <a class="tu-nav-link tu-nav-faq" href="#faq">FAQ</a>
+            <a href={`${dash}/daftar`} class="tu-nav-cta tu-gradient">Buat profil gratis</a>
+          </nav>
         </div>
-        <p class="small muted">Mulai gratis. Tanpa klaim sertifikasi resmi. Anda tetap mengontrol data usaha Anda.</p>
-      </div>
-      <div class="hero-card">
-        <div class="mock-profile">
-          <div class="mock-cover"></div>
-          <div class="mock-body">
-            <span class="mock-badge">Contoh profil publik</span>
-            <h3 style="margin:12px 0 6px">Kopi Nusantara</h3>
-            <p class="muted small" style="margin:0 0 12px">Kedai kopi lokal · Bandung</p>
-            <p class="small muted" style="margin:0 0 14px">Menu, jam buka, WhatsApp, dan lokasi dalam satu tautan: <strong>tandausaha.id/kopi-nusantara</strong></p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <span class="pill">Katalog</span><span class="pill">WhatsApp</span><span class="pill">QR Code</span>
+      </header>
+
+      <main id="atas">
+        <!-- Hero -->
+        <section class="tu-hero">
+          <div aria-hidden="true" class="tu-blob-tr"></div>
+          <div aria-hidden="true" class="tu-blob-bl"></div>
+
+          <div class="tu-wrap tu-hero-grid">
+            <div>
+              <p class="tu-eyebrow tu-rise">
+                <span class="tu-eyebrow-dot"></span>
+                Platform identitas digital UMKM &amp; bisnis lokal Indonesia
+              </p>
+              <h1 class="tu-h1 tu-rise tu-rise-1">
+                Identitas digital untuk
+                <span class="tu-h1-accent">
+                  usaha Anda.
+                  <svg aria-hidden="true" viewBox="0 0 220 14" preserveAspectRatio="none" class="tu-h1-underline">
+                    <path d="M3 10 C 60 3, 160 3, 217 8" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+              </h1>
+              <p class="tu-hero-lead tu-rise tu-rise-2">
+                Buat pelanggan yakin sebelum bertanya. Satu tautan{' '}
+                <strong>tandausaha.id/nama-usaha</strong>{' '}
+                memuat profil bisnis online, katalog produk &amp; harga, jam buka, lokasi, invoice digital, dan tombol
+                WhatsApp langsung.
+              </p>
+              <div class="tu-hero-actions tu-rise tu-rise-3">
+                <a href={`${dash}/daftar`} class="tu-btn-primary tu-gradient">
+                  Buat profil bisnis gratis
+                  <Icon name="arrow-right" size={18} strokeWidth={2.25} />
+                </a>
+                <a href="/direktori" class="tu-btn-secondary">
+                  Jelajahi direktori usaha
+                </a>
+              </div>
+              <ul class="tu-trust-list">
+                {TRUST.map((t) => (
+                  <li>
+                    <span class="tu-check-badge">
+                      <Icon name="check" size={12} strokeWidth={3.5} />
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              <p class="tu-disclaimer">
+                <Icon name="shield-check" size={16} />
+                Tanpa klaim sertifikasi resmi. Anda tetap mengontrol penuh data dan tampilan usaha Anda.
+              </p>
+            </div>
+
+            <!-- Example public profile -->
+            <div class="tu-profile-wrap">
+              <div aria-hidden="true" class="tu-profile-glow"></div>
+              <article class="tu-profile-card">
+                <div class="tu-profile-media">
+                  <img
+                    src="/images/kopi-nusantara.webp"
+                    alt="Interior kedai Kopi Nusantara di Bandung"
+                    class="tu-profile-img"
+                    decoding="async"
+                  />
+                  <span class="tu-badge-top">Contoh profil publik</span>
+                  <span class="tu-badge-open">
+                    <span class="tu-badge-open-dot"></span> Buka sekarang
+                  </span>
+                </div>
+                <div class="tu-profile-body">
+                  <h2 class="tu-profile-title">
+                    Kopi Nusantara
+                    <Icon name="badge-check" size={22} class="tu-verified-icon" />
+                  </h2>
+                  <p class="tu-profile-sub">Kedai kopi lokal · Bandung</p>
+                  <p class="tu-profile-desc">
+                    Katalog menu, jam buka, WhatsApp, dan lokasi dalam satu tautan:
+                  </p>
+                  <p class="tu-profile-url">tandausaha.id/kopi-nusantara</p>
+                  <div class="tu-profile-footer">
+                    <div class="tu-pills">
+                      {['Katalog', 'WhatsApp', 'QR Code'].map((tag) => (
+                        <span class="tu-pill">{tag}</span>
+                      ))}
+                    </div>
+                    <QrPattern size={72} />
+                  </div>
+                </div>
+              </article>
             </div>
           </div>
+
+          <!-- Trust bar -->
+          <div class="tu-trust-bar">
+            <dl class="tu-wrap tu-trust-grid">
+              {STATS.map(([big, small]) => (
+                <div class="tu-trust-item">
+                  <dt class="tu-trust-small">{small}</dt>
+                  <dd class="tu-trust-big">{big}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <!-- Problem -->
+        <section class="tu-wrap tu-section">
+          <div style="max-width:42rem">
+            <h2 class="tu-h2">
+              Pelanggan batal bukan karena harga. <span style="color:var(--deep)">Karena ragu.</span>
+            </h2>
+            <p class="tu-sub">
+              Saat identitas digital usaha tidak jelas, calon pembeli yang sudah berminat memilih berhenti sebelum
+              bertanya. Halaman bisnis UMKM yang rapi menjawab pertanyaan dasar mereka dalam hitungan detik.
+            </p>
+          </div>
+          <div class="tu-cards-3">
+            {PROBLEMS.map((p) => (
+              <article class="tu-problem-card">
+                <span class="tu-icon-box">
+                  <Icon name={p.icon} size={22} />
+                </span>
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <!-- Features -->
+        <section id="fitur" class="tu-features-bg">
+          <div class="tu-wrap tu-section">
+            <div style="max-width:42rem">
+              <h2 class="tu-h2">Satu platform untuk fondasi bisnis online Anda.</h2>
+              <p class="tu-sub">
+                Mulai dari halaman profil publik gratis, lalu aktifkan alat invoice dan komunikasi saat usaha Anda
+                bertumbuh. Ketuk setiap fitur untuk melihat pratinjaunya.
+              </p>
+            </div>
+
+            <div class="tu-feature-tabs" role="tablist" aria-label="Fitur utama">
+              {FEATURES.map((f, i) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`feature-tab-${f.id}`}
+                  aria-selected={i === 0 ? 'true' : 'false'}
+                  aria-controls={`feature-panel-${f.id}`}
+                  data-feature-tab={f.id}
+                  class="tu-feature-tab"
+                >
+                  <span class="tu-feature-tab-head">
+                    <span class="tu-icon-box">
+                      <Icon name={f.icon} size={22} />
+                    </span>
+                    <span class="tu-feature-num">0{i + 1}</span>
+                  </span>
+                  <span class="tu-feature-title">{f.title}</span>
+                  <span class="tu-feature-body">{f.body}</span>
+                  <span class="tu-feature-points">
+                    {f.points.map((point) => (
+                      <span class="tu-feature-point">
+                        <Icon name="check" size={16} strokeWidth={3} />
+                        {point}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div class="tu-preview-stage">
+              <!-- Preview: Halaman bisnis -->
+              <div
+                id="feature-panel-halaman"
+                role="tabpanel"
+                aria-labelledby="feature-tab-halaman"
+                data-feature-panel="halaman"
+                class="tu-preview-card tu-rise"
+              >
+                <img
+                  src="/images/kopi-nusantara.webp"
+                  alt="Interior kedai Kopi Nusantara di Bandung"
+                  loading="lazy"
+                  decoding="async"
+                  style="width:100%;height:10rem;object-fit:cover;display:block"
+                />
+                <div class="tu-preview-pad">
+                  <p style="margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-0.025em">Kopi Nusantara</p>
+                  <p style="margin:0.375rem 0 0;display:flex;flex-wrap:wrap;gap:0.25rem 0.75rem;font-size:13px;font-weight:600;color:var(--muted)">
+                    <span style="display:inline-flex;align-items:center;gap:0.25rem">
+                      <Icon name="map-pin" size={13} />
+                      Bandung
+                    </span>
+                    <span style="display:inline-flex;align-items:center;gap:0.25rem">
+                      <Icon name="clock" size={13} />
+                      Buka · 08.00–22.00
+                    </span>
+                  </p>
+                  <div style="margin-top:1.25rem;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem">
+                    <div class="tu-pills">
+                      {['Katalog', 'WhatsApp', 'QR Code'].map((tag) => (
+                        <span class="tu-pill-sm">{tag}</span>
+                      ))}
+                    </div>
+                    <QrPattern size={72} />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Preview: Invoice digital -->
+              <div
+                id="feature-panel-invoice"
+                role="tabpanel"
+                aria-labelledby="feature-tab-invoice"
+                data-feature-panel="invoice"
+                class="tu-preview-card tu-preview-pad tu-rise tu-hidden"
+              >
+                <div class="tu-inv-head">
+                  <div>
+                    <p class="tu-inv-kicker">Invoice digital UMKM</p>
+                    <p class="tu-inv-no">INV-2026-014</p>
+                  </div>
+                  <span class="tu-inv-status">Lunas</span>
+                </div>
+                <div class="tu-inv-lines">
+                  {[
+                    ['Kopi susu 1 liter', 'Rp85.000'],
+                    ['Biji kopi arabika 200 g', 'Rp120.000'],
+                    ['Ongkos kirim', 'Rp10.000'],
+                  ].map(([item, price]) => (
+                    <div class="tu-inv-line">
+                      <span style="color:var(--muted)">{item}</span>
+                      <span class="tu-inv-dots"></span>
+                      <span style="font-weight:700">{price}</span>
+                    </div>
+                  ))}
+                </div>
+                <div class="tu-inv-total">
+                  <span style="font-size:0.875rem;font-weight:700">Total</span>
+                  <span class="tu-inv-amount">Rp215.000</span>
+                </div>
+                <p class="tu-inv-pill">
+                  <Icon name="link" size={13} />
+                  Tautan aman untuk pelanggan
+                </p>
+              </div>
+
+              <!-- Preview: WhatsApp & verifikasi -->
+              <div
+                id="feature-panel-wa"
+                role="tabpanel"
+                aria-labelledby="feature-tab-wa"
+                data-feature-panel="wa"
+                class="tu-preview-card tu-preview-pad tu-rise tu-hidden"
+              >
+                <div class="tu-wa-head">
+                  <span class="tu-wa-avatar tu-gradient">K</span>
+                  <div style="min-width:0">
+                    <p style="margin:0;display:flex;align-items:center;gap:0.375rem;font-weight:800">
+                      Kopi Nusantara
+                      <Icon name="badge-check" size={16} class="tu-verified-icon" />
+                    </p>
+                    <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--muted)">Biasanya membalas dalam 1 jam</p>
+                  </div>
+                </div>
+                <div class="tu-wa-bubbles">
+                  <p class="tu-wa-in">Halo, apakah biji kopi arabika masih tersedia?</p>
+                  <p class="tu-wa-out tu-gradient">Masih ada. Silakan lihat katalog kami, atau pesan langsung di sini.</p>
+                </div>
+                <div class="tu-wa-tags">
+                  <span class="tu-pill-sm" style="display:inline-flex;align-items:center;gap:0.375rem">
+                    <Icon name="message-circle" size={13} />
+                    Katalog WhatsApp
+                  </span>
+                  <span class="tu-amber-pill">
+                    <Icon name="badge-check" size={13} />
+                    Permintaan verifikasi
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Example page / directory -->
+        <section id="contoh" class="tu-wrap tu-section">
+          <div class="tu-example-grid">
+            <div>
+              <h2 class="tu-h2">Tampilan halaman usaha Anda di direktori bisnis.</h2>
+              <p class="tu-sub" style="max-width:32rem">
+                Direktori usaha Indonesia mempertemukan pelanggan dengan profil bisnis online yang siap dipercaya:
+                katalog dan harga terlihat jelas, jam buka akurat, dan tombol WhatsApp langsung terhubung.
+              </p>
+              <ul class="tu-checklist">
+                {[
+                  'Tautan tandausaha.id/nama-usaha yang eksklusif & mudah diingat',
+                  'Tampilan profil bisnis kredibel, bukan sekadar kumpulan tautan bio',
+                  'Siap dibagikan ke WhatsApp, Google Maps, kemasan, dan etalase toko',
+                ].map((t) => (
+                  <li>
+                    <span class="tu-check-badge" style="margin-top:2px">
+                      <Icon name="check" size={12} strokeWidth={3.5} />
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              <a href="#mulai" class="tu-inline-cta">
+                Klaim tautan usaha Anda sekarang
+                <Icon name="arrow-right" size={18} strokeWidth={2.25} />
+              </a>
+            </div>
+
+            <div class="tu-browser-card">
+              <div class="tu-browser-bar">
+                <span aria-hidden="true" class="tu-browser-dots">
+                  <span style="background:rgba(245,166,35,0.7)"></span>
+                  <span style="background:rgba(124,58,237,0.5)"></span>
+                  <span style="background:rgba(79,70,229,0.4)"></span>
+                </span>
+                <p class="tu-browser-url">tandausaha.id/kopi-nusantara</p>
+              </div>
+              <img
+                src="/images/kopi-nusantara.webp"
+                alt="Interior kedai Kopi Nusantara di Bandung"
+                loading="lazy"
+                decoding="async"
+                class="tu-browser-img"
+              />
+              <div class="tu-preview-pad">
+                <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem">
+                  <div>
+                    <h3 style="margin:0;display:flex;align-items:center;gap:0.5rem;font-size:1.5rem;font-weight:800;letter-spacing:-0.025em">
+                      Kopi Nusantara
+                      <Icon name="badge-check" size={20} class="tu-verified-icon" />
+                    </h3>
+                    <p style="margin:0.375rem 0 0;display:flex;flex-wrap:wrap;gap:0.25rem 0.75rem;font-size:13px;font-weight:600;color:var(--muted)">
+                      <span style="display:inline-flex;align-items:center;gap:0.25rem">
+                        <Icon name="map-pin" size={13} />
+                        Bandung
+                      </span>
+                      <span style="display:inline-flex;align-items:center;gap:0.25rem">
+                        <Icon name="clock" size={13} />
+                        Buka · 08.00–22.00
+                      </span>
+                    </p>
+                  </div>
+                  <QrPattern size={60} />
+                </div>
+
+                <div class="tu-ex-tabs" role="tablist" aria-label="Isi halaman contoh">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="example-tab-katalog"
+                    aria-selected="true"
+                    aria-controls="example-panel-katalog"
+                    data-example-tab="katalog"
+                    class="tu-ex-tab"
+                  >
+                    Katalog
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="example-tab-info"
+                    aria-selected="false"
+                    aria-controls="example-panel-info"
+                    data-example-tab="info"
+                    class="tu-ex-tab"
+                  >
+                    Info usaha
+                  </button>
+                </div>
+
+                <ul
+                  id="example-panel-katalog"
+                  role="tabpanel"
+                  aria-labelledby="example-tab-katalog"
+                  data-example-panel="katalog"
+                  class="tu-catalog-list tu-rise"
+                >
+                  {[
+                    ['Kopi susu 1 liter', 'Rp85.000'],
+                    ['Biji kopi arabika 200 g', 'Rp120.000'],
+                    ['Paket biji + seduh di kedai', 'Rp150.000'],
+                  ].map(([name, price]) => (
+                    <li>
+                      <span style="font-weight:600">{name}</span>
+                      <span style="flex-shrink:0;font-weight:800;color:var(--deep-strong)">{price}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div
+                  id="example-panel-info"
+                  role="tabpanel"
+                  aria-labelledby="example-tab-info"
+                  data-example-panel="info"
+                  class="tu-rise tu-hidden"
+                  style="margin-top:1.25rem;font-size:15px;line-height:1.625;color:var(--muted)"
+                >
+                  <p style="margin:0 0 0.75rem">Kedai kopi lokal di Bandung. Menu, jam buka, WhatsApp, dan lokasi dalam satu tautan — pelanggan tidak perlu bertanya hal dasar lagi.</p>
+                  <div class="tu-pills">
+                    {['Katalog', 'WhatsApp', 'QR Code'].map((tag) => (
+                      <span class="tu-pill-sm">{tag}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <p class="tu-wa-cta tu-gradient">
+                  <Icon name="message-circle" size={18} />
+                  Chat WhatsApp
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Audience -->
+        <section class="tu-audience">
+          <div aria-hidden="true" class="tu-aud-glow-tr"></div>
+          <div aria-hidden="true" class="tu-aud-glow-bl"></div>
+          <div class="tu-wrap tu-section" style="position:relative">
+            <h2 class="tu-h2" style="max-width:42rem">Dirancang untuk cara usaha Indonesia bertumbuh.</h2>
+            <div class="tu-cards-3">
+              {AUDIENCE.map((a) => (
+                <article class="tu-aud-card">
+                  <div class="tu-aud-media">
+                    <img src={a.img} alt={a.alt} loading="lazy" decoding="async" class="tu-aud-img" />
+                  </div>
+                  <div class="tu-aud-body">
+                    <h3>
+                      <Icon name={a.icon} size={20} />
+                      {a.title}
+                    </h3>
+                    <p>{a.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- FAQ -->
+        <section id="faq" class="tu-wrap tu-section">
+          <div class="tu-faq-grid">
+            <div>
+              <h2 class="tu-h2">Pertanyaan yang sering diajukan.</h2>
+              <p class="tu-sub" style="max-width:28rem">
+                Jawaban ringkas tentang identitas digital usaha, halaman bisnis UMKM, invoice digital, dan QR code
+                usaha di TandaUsaha.
+              </p>
+            </div>
+            <div class="tu-faq-list">
+              {FAQS.map((f, i) => (
+                <div class="tu-faq-item">
+                  <button
+                    type="button"
+                    id={`faq-btn-${i}`}
+                    aria-expanded={i === 0 ? 'true' : 'false'}
+                    aria-controls={`faq-panel-${i}`}
+                    data-faq-btn
+                    class="tu-faq-btn"
+                  >
+                    <span class="tu-faq-q">{f.q}</span>
+                    <Icon name="chevron-down" size={20} class="tu-faq-chevron" />
+                  </button>
+                  <div
+                    id={`faq-panel-${i}`}
+                    role="region"
+                    aria-labelledby={`faq-btn-${i}`}
+                    data-faq-panel
+                    data-open={i === 0 ? 'true' : 'false'}
+                    class="tu-faq-panel"
+                  >
+                    <div class="tu-faq-panel-inner">
+                      <p class="tu-faq-a">{f.a}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- Final CTA + claim slug -->
+        <section id="mulai" class="tu-wrap tu-cta-wrap">
+          <div class="tu-cta-card">
+            <div aria-hidden="true" class="tu-cta-glow-tl"></div>
+            <div aria-hidden="true" class="tu-cta-glow-br"></div>
+            <div style="position:relative">
+              <Icon name="qr-code" size={30} style="margin:0 auto;color:var(--amber-light);display:block" />
+              <h2 class="tu-h2" style="margin:1.25rem auto 0;max-width:42rem;font-size:clamp(1.9rem,5vw,3.2rem)">
+                Siap membuat identitas digital usaha Anda?
+              </h2>
+              <p style="margin:1rem auto 0;max-width:32rem;font-size:16px;line-height:1.625;color:rgba(255,255,255,0.9)">
+                Daftar gratis dalam hitungan menit, lengkapi profil bisnis, dan bagikan tautan usaha Anda hari ini.
+                Cek ketersediaan tautan usaha Anda:
+              </p>
+
+              <form id="claim-form" class="tu-cta-form">
+                <label for="biz-name" style="font-size:0.875rem;font-weight:800">Nama usaha Anda</label>
+                <div class="tu-cta-row">
+                  <input
+                    id="biz-name"
+                    type="text"
+                    maxlength="60"
+                    placeholder="mis. Warung Sederhana"
+                    class="tu-cta-input"
+                  />
+                  <button type="submit" id="claim-btn" class="tu-cta-btn">
+                    Klaim tautan gratis
+                  </button>
+                </div>
+                <p class="tu-cta-preview">
+                  <Icon name="link" size={16} style="flex-shrink:0;color:var(--amber-light)" />
+                  Tautan Anda:
+                  <span id="slug-preview" style="word-break:break-all;font-weight:800;color:#fff">tandausaha.id/nama-usaha-anda</span>
+                </p>
+
+                <div id="claimed-box" aria-live="polite" class="tu-claimed-box tu-rise tu-hidden">
+                  <span class="tu-claimed-icon">
+                    <Icon name="check" size={18} strokeWidth={3} />
+                  </span>
+                  <div style="min-width:0;font-size:15px;line-height:1.625">
+                    <strong id="claimed-title" style="display:block;overflow-wrap:anywhere">Usaha Anda — tandausaha.id/nama-usaha-anda</strong>
+                    <span>Langkah berikutnya: lengkapi katalog layanan, jam buka, dan nomor WhatsApp agar pelanggan bisa langsung menghubungi Anda.</span>
+                    <br />
+                    <a href={`${dash}/daftar`} class="tu-claimed-link">
+                      Lanjutkan pendaftaran gratis di dashboard
+                      <Icon name="arrow-right" size={15} strokeWidth={2.25} />
+                    </a>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="tu-footer">
+        <div class="tu-wrap tu-footer-grid">
+          <div>
+            <span class="tu-logo">
+              <span class="tu-logo-mark">
+                T
+                <span aria-hidden="true" class="tu-logo-dot"></span>
+              </span>
+              <span class="tu-logo-text tu-logo-text--light">TandaUsaha</span>
+            </span>
+            <p class="tu-footer-desc">
+              TandaUsaha adalah platform identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia —
+              halaman profil publik, katalog layanan, invoice digital, QR code, dan tautan WhatsApp dalam satu tautan.
+            </p>
+            <p class="tu-footer-domain">tandausaha.id</p>
+          </div>
+          <nav aria-label="Produk" class="tu-footer-col">
+            <h3>Produk</h3>
+            <ul>
+              <li><a href="/direktori">Direktori usaha</a></li>
+              <li><a href="/harga">Harga</a></li>
+              <li><a href="#fitur">Fitur</a></li>
+              <li><a href={`${dash}/masuk`}>Masuk</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Legal" class="tu-footer-col">
+            <h3>Legal</h3>
+            <ul>
+              <li><a href="/privasi">Kebijakan privasi (draf)</a></li>
+              <li><a href="/syarat">Syarat &amp; ketentuan (draf)</a></li>
+            </ul>
+          </nav>
         </div>
-      </div>
+        <div class="tu-footer-bottom">
+          <p class="tu-wrap">© {new Date().getFullYear()} TandaUsaha. Dibuat untuk UMKM Indonesia.</p>
+        </div>
+      </footer>
     </div>
-  </section>
 
-  <section class="section section-alt" id="fitur">
-    <div class="container">
-      <p class="eyebrow">Fitur utama</p>
-      <h2>Satu platform untuk fondasi bisnis online.</h2>
-      <p class="lead">Mulai dari profil publik, lalu aktifkan alat operasional saat bisnis Anda tumbuh.</p>
-      <div class="cards">
-        <div class="card"><div class="feature-icon">01</div><h3>Halaman bisnis</h3><p>Profil publik dengan slug unik, katalog, kontak, jam buka, dan QR code.</p></div>
-        <div class="card"><div class="feature-icon">02</div><h3>Invoice digital</h3><p>Buat invoice profesional, catat pembayaran, dan bagikan tautan aman ke pelanggan.</p></div>
-        <div class="card"><div class="feature-icon">03</div><h3>WhatsApp & verifikasi</h3><p>Tautan WhatsApp langsung, inbox mock untuk pengembangan, dan alur permintaan verifikasi yang transparan.</p></div>
-      </div>
-    </div>
-  </section>
+    <script>
+      // Feature tabs
+      const featureTabs = document.querySelectorAll<HTMLButtonElement>('[data-feature-tab]');
+      const featurePanels = document.querySelectorAll<HTMLElement>('[data-feature-panel]');
+      featureTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.featureTab;
+          featureTabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+          featurePanels.forEach((p) => p.classList.toggle('tu-hidden', p.dataset.featurePanel !== id));
+        });
+      });
 
-  <section class="section">
-    <div class="container">
-      <div class="cards">
-        <div class="card"><h3>Untuk UMKM</h3><p>Tampil kredibel saat pelanggan mencari nama usaha Anda di internet.</p></div>
-        <div class="card"><h3>Untuk freelancer</h3><p>Kirim invoice rapi dan simpan data pelanggan dalam satu workspace.</p></div>
-        <div class="card"><h3>Untuk tim kecil</h3><p>Undang anggota, atur peran, dan kelola bisnis bersama.</p></div>
-      </div>
-    </div>
-  </section>
+      // Example directory tabs
+      const exampleTabs = document.querySelectorAll<HTMLButtonElement>('[data-example-tab]');
+      const examplePanels = document.querySelectorAll<HTMLElement>('[data-example-panel]');
+      exampleTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.exampleTab;
+          exampleTabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+          examplePanels.forEach((p) => p.classList.toggle('tu-hidden', p.dataset.examplePanel !== id));
+        });
+      });
 
-  <section class="section section-alt">
-    <div class="container" style="text-align:center">
-      <h2>Siap membuat identitas digital usaha Anda?</h2>
-      <p class="lead" style="margin-left:auto;margin-right:auto">Daftar gratis, lengkapi profil, dan bagikan tautan bisnis Anda.</p>
-      <a class="btn btn-primary" href={`${dash}/daftar`}>Mulai sekarang</a>
-    </div>
-  </section>
-</Base>
+      // FAQ accordion
+      const faqBtns = document.querySelectorAll<HTMLButtonElement>('[data-faq-btn]');
+      faqBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isOpen = btn.getAttribute('aria-expanded') === 'true';
+          faqBtns.forEach((other) => {
+            other.setAttribute('aria-expanded', 'false');
+            const otherId = other.getAttribute('aria-controls');
+            const otherPanel = otherId ? document.getElementById(otherId) : null;
+            otherPanel?.setAttribute('data-open', 'false');
+          });
+          if (!isOpen) {
+            btn.setAttribute('aria-expanded', 'true');
+            const panelId = btn.getAttribute('aria-controls');
+            const panel = panelId ? document.getElementById(panelId) : null;
+            panel?.setAttribute('data-open', 'true');
+          }
+        });
+      });
+
+      // Live slug claim preview
+      const claimForm = document.getElementById('claim-form');
+      const bizInput = document.getElementById('biz-name') as HTMLInputElement | null;
+      const slugPreview = document.getElementById('slug-preview');
+      const claimedBox = document.getElementById('claimed-box');
+      const claimedTitle = document.getElementById('claimed-title');
+
+      function slugify(s: string) {
+        return s
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 40);
+      }
+
+      function currentSlug() {
+        return slugify(bizInput?.value ?? '') || 'nama-usaha-anda';
+      }
+
+      bizInput?.addEventListener('input', () => {
+        if (slugPreview) slugPreview.textContent = `tandausaha.id/${currentSlug()}`;
+        claimedBox?.classList.add('tu-hidden');
+      });
+
+      claimForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = bizInput?.value.trim() || 'Usaha Anda';
+        if (claimedTitle) claimedTitle.textContent = `${name} — tandausaha.id/${currentSlug()}`;
+        claimedBox?.classList.remove('tu-hidden');
+      });
+    </script>
+  </body>
+</html>
