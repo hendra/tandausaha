@@ -1,8 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { formatIDR } from '@tandausaha/shared';
+import { PUBLIC_API_URL } from '../../lib/env';
 const { token } = Astro.params;
-const apiBase = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3001';
+const apiBase = PUBLIC_API_URL;
 let inv: any = null;
 try {
   const res = await fetch(`${apiBase}/api/public/invoice/${encodeURIComponent(token ?? '')}`);

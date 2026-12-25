@@ -3,7 +3,16 @@ import { supabase } from "./lib/supabase";
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; error: { message: string; details?: unknown } };
 
-const BASE = import.meta.env.VITE_API_URL ?? "";
+const BASE = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? "https://tandausaha-api.nicholash3ndra.workers.dev" : "")
+).replace(/\/$/, "");
+
+export const PUBLIC_APP_URL = (
+  import.meta.env.VITE_APP_URL ||
+  import.meta.env.VITE_PUBLIC_WEB_URL ||
+  (import.meta.env.PROD ? "https://tandausaha-web.nicholash3ndra.workers.dev" : "http://localhost:4321")
+).replace(/\/$/, "");
 
 async function authHeaders(): Promise<Headers> {
   const headers = new Headers();

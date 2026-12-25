@@ -1,8 +1,9 @@
 ---
 import '../styles/global.css';
 import BaseHead from '../components/BaseHead.astro';
+import { PUBLIC_DASHBOARD_URL } from '../lib/env';
 const { title = 'TandaUsaha', description = 'Identitas digital untuk usaha Anda.', canonical, noindex = false } = Astro.props;
-const dash = import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173';
+const dash = PUBLIC_DASHBOARD_URL;
 ---
 <!doctype html>
 <html lang="id">

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-const apiBase = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3001';
+import { PUBLIC_API_URL } from '../lib/env';
+const apiBase = PUBLIC_API_URL;
 const q = Astro.url.searchParams.get('q') ?? '';
 const category = Astro.url.searchParams.get('category') ?? '';
 const location = Astro.url.searchParams.get('location') ?? '';

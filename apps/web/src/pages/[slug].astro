@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
 import { formatIDR } from '@tandausaha/shared';
+import { PUBLIC_API_URL, PUBLIC_APP_URL } from '../lib/env';
 const { slug } = Astro.params;
-const apiBase = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:3001';
-const appBase = import.meta.env.PUBLIC_APP_URL ?? 'http://localhost:4321';
+const apiBase = PUBLIC_API_URL;
+const appBase = PUBLIC_APP_URL;
 let business: any = null;
 let notFound = false;
 try {

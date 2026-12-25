@@ -7,7 +7,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { api, getError, openApiBlob } from "./api";
+import { api, getError, openApiBlob, PUBLIC_APP_URL } from "./api";
 import { optimizeImageFile } from "./lib/image-optimize";
 import { supabase } from "./lib/supabase";
 import {
@@ -386,7 +386,7 @@ function DashboardShell({
             {ws.businessSlug && (
               <a
                 className="btn btn-secondary btn-sm"
-                href={`${import.meta.env.VITE_APP_URL ?? "http://localhost:4321"}/${ws.businessSlug}`}
+                href={`${PUBLIC_APP_URL}/${ws.businessSlug}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -662,7 +662,7 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   if (loading) return <p>Memuat profil...</p>;
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!data) return null;
-  const publicUrl = `${import.meta.env.VITE_APP_URL ?? "http://localhost:4321"}/${data.slug}`;
+  const publicUrl = `${PUBLIC_APP_URL}/${data.slug}`;
   const descLen = (data.description || "").trim().length;
   const waDigits = (data.whatsapp || "").replace(/\D/g, "");
   const checks = [

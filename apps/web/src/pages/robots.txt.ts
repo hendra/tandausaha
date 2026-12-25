@@ -1,7 +1,8 @@
 import type { APIRoute } from "astro";
+import { PUBLIC_APP_URL } from "../lib/env";
 export const prerender = true;
 export const GET: APIRoute = () => {
-  const site = (import.meta.env.PUBLIC_APP_URL ?? "http://localhost:4321").replace(/\/$/, "");
+  const site = PUBLIC_APP_URL;
   return new Response(
     `User-agent: *\nAllow: /\nDisallow: /invoice/\nSitemap: ${site}/sitemap.xml\n`,
     {

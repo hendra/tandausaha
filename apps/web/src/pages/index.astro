@@ -3,10 +3,11 @@ export const prerender = true;
 import BaseHead from '../components/BaseHead.astro';
 import Icon, { type IconName } from '../components/Icon.astro';
 import QrPattern from '../components/QrPattern.astro';
+import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 import '../styles/homepage.css';
 
-const dash = import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173';
-const site = import.meta.env.PUBLIC_APP_URL ?? 'https://tandausaha.id';
+const dash = PUBLIC_DASHBOARD_URL;
+const site = PUBLIC_APP_URL;
 
 const TRUST = [
   'Gratis untuk memulai',

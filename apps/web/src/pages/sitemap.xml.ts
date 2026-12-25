@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
+import { PUBLIC_API_URL, PUBLIC_APP_URL } from "../lib/env";
 
 export const GET: APIRoute = async () => {
-  const site = (import.meta.env.PUBLIC_APP_URL ?? "http://localhost:4321").replace(/\/$/, "");
-  const apiBase = import.meta.env.PUBLIC_API_URL ?? "http://localhost:3001";
+  const site = PUBLIC_APP_URL;
+  const apiBase = PUBLIC_API_URL;
   const staticPaths = ["/", "/direktori", "/harga", "/privasi", "/syarat"];
   let businesses: { slug: string; updatedAt: string }[] = [];
   try {

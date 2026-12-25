@@ -12,6 +12,10 @@ SUPABASE_URL = "https://jnppasyqvjrjuvritrxh.supabase.co"
 TIGRIS_BUCKET = "tandausaha"
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 
+[observability.logs]
+enabled = false
+invocation_logs = true
+
 # Set real values via `wrangler secret put` / dashboard / CI secrets.
 # SUPABASE_ANON_KEY =
 # SUPABASE_SERVICE_ROLE_KEY =

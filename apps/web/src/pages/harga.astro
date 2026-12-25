@@ -1,7 +1,8 @@
 ---
 export const prerender = true;
 import Base from '../layouts/Base.astro';
-const dash = import.meta.env.PUBLIC_DASHBOARD_URL ?? 'http://localhost:5173';
+import { PUBLIC_DASHBOARD_URL } from '../lib/env';
+const dash = PUBLIC_DASHBOARD_URL;
 ---
 <Base title="Harga - TandaUsaha" description="Paket TandaUsaha untuk UMKM. Harga contoh bersifat placeholder dan dapat dikonfigurasi.">
   <section class="section">

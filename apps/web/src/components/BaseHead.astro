@@ -1,6 +1,7 @@
 ---
+import { PUBLIC_APP_URL } from '../lib/env';
 const { title = 'TandaUsaha', description = 'Identitas digital untuk usaha Anda.', canonical, noindex = false } = Astro.props;
-const site = import.meta.env.PUBLIC_APP_URL ?? 'http://localhost:4321';
+const site = PUBLIC_APP_URL;
 const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
 ---
 <meta charset="UTF-8" />

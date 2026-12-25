@@ -6,7 +6,7 @@ import {
   registerSchema,
   passwordSchema,
 } from "@tandausaha/shared";
-import { api } from "../api";
+import { api, PUBLIC_APP_URL } from "../api";
 import { requireSupabase } from "../lib/supabase";
 import "../auth.css";
 
@@ -110,14 +110,13 @@ const HIGHLIGHTS = [
 ];
 
 function AuthShell({ children }: { children: React.ReactNode }) {
-  const publicUrl = import.meta.env.VITE_APP_URL ?? "http://localhost:4321";
   return (
     <div className="tu-auth-shell">
       <aside className="tu-auth-aside">
         <div aria-hidden="true" className="tu-auth-glow-tr" />
         <div aria-hidden="true" className="tu-auth-glow-bl" />
 
-        <a href={publicUrl} className="tu-auth-logo">
+        <a href={PUBLIC_APP_URL} className="tu-auth-logo">
           <Logo light />
         </a>
 
@@ -152,10 +151,10 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 
       <main className="tu-auth-main">
         <div className="tu-auth-mobile-bar">
-          <a href={publicUrl} className="tu-auth-logo tu-auth-mobile-logo">
+          <a href={PUBLIC_APP_URL} className="tu-auth-logo tu-auth-mobile-logo">
             <Logo />
           </a>
-          <a href={publicUrl} className="tu-auth-home-link">
+          <a href={PUBLIC_APP_URL} className="tu-auth-home-link">
             ← Beranda
           </a>
         </div>
