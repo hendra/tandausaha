@@ -110,6 +110,8 @@ const REVIEWS = [
   {
     name: 'Inasoft Technology Indonesia',
     slug: 'inasoft-technology-indonesia',
+    website: 'https://inasoft.id',
+    websiteLabel: 'inasoft.id',
     category: 'Teknologi & Digital',
     location: 'Kota Cimahi, Jawa Barat',
     logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/44218527-f376-4830-b355-1cd17886992e/logo/1798271061317-76ef15a1f88dc470.webp',
@@ -118,6 +120,8 @@ const REVIEWS = [
   {
     name: 'Jadwaloka',
     slug: 'jadwaloka',
+    website: 'https://jadwaloka.id',
+    websiteLabel: 'jadwaloka.id',
     category: 'Teknologi & Digital',
     location: 'Kota Cimahi, Jawa Barat',
     logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/d3ea83bb-9e5d-4ac0-9602-e256ccd33bfe/logo/1798269487699-8c08647604dff06d.webp',
@@ -126,6 +130,8 @@ const REVIEWS = [
   {
     name: 'ServisAC',
     slug: 'servisac',
+    website: 'https://servisac.id',
+    websiteLabel: 'servisac.id',
     category: 'Teknologi & Digital',
     location: 'Kota Cimahi, Jawa Barat',
     logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/33334c9b-67c8-403d-81c6-bc25441cccf0/logo/1798233259179-58573f2e360ce8dc.webp',
@@ -751,8 +757,19 @@ const orgSchema = {
                     </div>
                   )}
                   <div class="tu-review-meta">
-                    <a href={`/${r.slug}`} class="tu-review-name">{r.name}</a>
+                    <a href={`/${r.slug}`} class="tu-review-name" title={`Lihat profil ${r.name} di TandaUsaha`}>
+                      {r.name}
+                    </a>
                     <p class="tu-review-sub">{r.category} · {r.location}</p>
+                    <a
+                      href={r.website}
+                      target="_blank"
+                      rel="noopener dofollow"
+                      class="tu-review-site"
+                      aria-label={`Kunjungi website resmi ${r.name} (${r.websiteLabel})`}
+                    >
+                      {r.websiteLabel} ↗
+                    </a>
                   </div>
                 </div>
               </article>
@@ -1153,6 +1170,17 @@ const orgSchema = {
         font-size: 0.78rem;
         line-height: 1.45;
         color: var(--muted);
+      }
+      .tu-review-site {
+        display: inline-block;
+        margin-top: 0.25rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--brand);
+        text-decoration: none;
+      }
+      .tu-review-site:hover {
+        text-decoration: underline;
       }
     </style>
   </body>
