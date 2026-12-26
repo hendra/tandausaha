@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import QRCode from "qrcode";
 import { businessProfileSchema, formatOpeningHoursSchedule, validateSlug } from "@tandausaha/shared";
 import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
 import { query } from "../db/pool.js";
 import { audit } from "../lib/audit.js";
 import { deleteObject, saveUpload, isAllowedImage } from "../lib/storage.js";
+import { generateProfileQrSvg } from "../lib/qr.js";
 import { config } from "../config.js";
 
 export const businessRoutes = new Hono();
@@ -239,13 +239,19 @@ businessRoutes.delete("/gallery", requireWorkspaceMember(["owner", "admin"]), as
 
 businessRoutes.get("/qr", requireWorkspaceMember(), async (c) => {
   const m = c.get("membership")!;
-  const res = await query(`SELECT slug FROM business_profiles WHERE workspace_id=$1`, [
+  const res = await query(`SELECT slug, logo_key, logo_url FROM business_profiles WHERE workspace_id=$1`, [
     m.workspaceId,
   ]);
-  const slug = res.rows[0]?.slug as string | undefined;
+  const row = res.rows[0] as { slug?: string; logo_key?: string | null; logo_url?: string | null } | undefined;
+  const slug = row?.slug;
   if (!slug) return c.json({ ok: false, error: { message: "Profil bisnis belum ada." } }, 404);
   const publicUrl = `${config.appBaseUrl.replace(/\/$/, "")}/${slug}`;
-  const svg = await QRCode.toString(publicUrl, { type: "svg", width: 512, margin: 1 });
+  const svg = await generateProfileQrSvg({
+    url: publicUrl,
+    width: 512,
+    logoKey: row?.logo_key,
+    logoUrl: row?.logo_url,
+  });
   const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return c.json({ ok: true, data: { url: publicUrl, qrDataUrl: dataUrl } });
 });

@@ -1947,21 +1947,22 @@ function BusinessPage({ ws }: { ws: Workspace }) {
           }}
         >
           <div className="qr-modal rise">
-            <div className="spread" style={{ alignItems: "flex-start", textAlign: "left" }}>
-              <div>
-                <h3 className="card-title">QR Code profil</h3>
-                <p className="small muted" style={{ margin: 0 }}>Arahkan pelanggan ke {qr.url}</p>
-              </div>
-              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setQr(null)} aria-label="Tutup QR">
+            <div className="qr-modal-head">
+              <h3 className="card-title" style={{ margin: 0 }}>QR Code profil</h3>
+              <button className="qr-modal-close" type="button" onClick={() => setQr(null)} aria-label="Tutup QR">
                 ✕
               </button>
             </div>
             <img
+              className="qr-modal-img"
               src={qr.qrDataUrl}
               alt="QR profil"
-              style={{ width: 210, height: 210, margin: "18px auto 0", borderRadius: 16, border: "1px solid var(--line)", padding: 8 }}
             />
-            <div className="btn-row" style={{ marginTop: 18, justifyContent: "center" }}>
+            <p className="small muted" style={{ margin: "0 0 8px" }}>
+              Scan atau arahkan pelanggan ke:
+            </p>
+            <div className="qr-modal-url mono">{qr.url}</div>
+            <div className="qr-modal-actions">
               <a
                 className="btn btn-primary"
                 href={qr.qrDataUrl}

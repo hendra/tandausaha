@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import QRCode from "qrcode";
 import { reportSchema } from "@tandausaha/shared";
 import { config } from "../config.js";
 import { sha256 } from "../lib/crypto.js";
 import { query } from "../db/pool.js";
 import { getObject, sanitizeStorageKey } from "../lib/storage.js";
+import { generateProfileQrSvg } from "../lib/qr.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
 export const publicRoutes = new Hono();
@@ -244,11 +244,11 @@ publicRoutes.get("/business/:slug/qr.svg", async (c) => {
     return c.text("Not found", 404);
   }
   const publicUrl = `${config.appBaseUrl.replace(/\/$/, "")}/${row.slug}`;
-  const svg = await QRCode.toString(publicUrl, {
-    type: "svg",
+  const svg = await generateProfileQrSvg({
+    url: publicUrl,
     width: 280,
-    margin: 1,
-    color: { dark: "#14132e", light: "#ffffff" },
+    logoKey: row.logo_key,
+    logoUrl: row.logo_url,
   });
   c.header("Content-Type", "image/svg+xml; charset=utf-8");
   c.header("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400");
