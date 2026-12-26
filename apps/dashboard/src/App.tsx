@@ -7,7 +7,6 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useParams,
 } from "react-router-dom";
 import { api, getError, openApiBlob, PUBLIC_APP_URL } from "./api";
 import { optimizeImageFile } from "./lib/image-optimize";
@@ -142,7 +141,6 @@ function StatusBadge({ status }: { status: string }) {
     approved: "Disetujui",
     rejected: "Ditolak",
     revoked: "Dicabut",
-    cancelled: "Dicabut",
     open: "Terbuka",
     reviewing: "Ditinjau",
     resolved: "Selesai",
@@ -211,14 +209,10 @@ export function App() {
 
   if (loading) return <AuthLoading />;
 
-  const fromState = (location.state as any)?.from as string | undefined;
-  const fromQuery = new URLSearchParams(location.search).get("next") || undefined;
-  const from = (fromQuery && fromQuery.startsWith("/")) ? fromQuery : (fromState && fromState.startsWith("/") ? fromState : undefined);
   const authProps = {
-    nextPath: from,
     onAuthed: async () => {
       await loadMe();
-      navigate(from || "/");
+      navigate("/");
     },
   };
 
@@ -226,11 +220,11 @@ export function App() {
     <Routes>
       <Route
         path="/masuk"
-        element={me ? <Navigate to={from || "/"} replace /> : <AuthPage mode="login" {...authProps} />}
+        element={me ? <Navigate to="/" /> : <AuthPage mode="login" {...authProps} />}
       />
       <Route
         path="/daftar"
-        element={me ? <Navigate to={from || "/"} replace /> : <AuthPage mode="register" {...authProps} />}
+        element={me ? <Navigate to="/" /> : <AuthPage mode="register" {...authProps} />}
       />
       <Route path="/lupa-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -491,7 +485,6 @@ function DashboardShell({
             <Route path="/tim" element={<TeamPage ws={ws} me={me} />} />
             <Route path="/billing" element={<BillingPage ws={ws} reloadMe={reloadMe} />} />
             <Route path="/profil-saya" element={<MyProfilePage me={me} ws={ws} reloadMe={reloadMe} />} />
-            <Route path="/klaim/:slug" element={<ClaimBusinessPage />} />
             <Route
               path="/admin"
               element={me.user.isPlatformAdmin ? <AdminPage /> : <Navigate to="/" />}
@@ -3197,12 +3190,10 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                         Unggah dokumen
                         <input
                           type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif"
                           style={{ display: "none" }}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
                             if (f) void uploadDoc(r.id, f);
-                            e.target.value = "";
                           }}
                         />
                       </label>
@@ -3986,139 +3977,11 @@ function MyProfilePage({
   );
 }
 
-function ClaimBusinessPage() {
-  const { slug = "" } = useParams();
-  const [profile, setProfile] = useState<any>(null);
-  const [myClaims, setMyClaims] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    requesterName: "",
-    requesterRole: "",
-    requesterEmail: "",
-    requesterPhone: "",
-    proofMethod: "manual_review",
-    proofNote: "",
-    websiteAdminProof: "",
-    declarationAccepted: false,
-  });
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const p = await api<any>(`/api/public/business/${encodeURIComponent(slug)}`);
-      setProfile(p ?? null);
-    } catch { setProfile(null); }
-    try {
-      const mine = await api<any[]>(`/api/claims/business/${encodeURIComponent(slug)}/mine`);
-      setMyClaims(mine ?? []);
-    } catch { setMyClaims([]); }
-    setLoading(false);
-  };
-  useEffect(() => { void load(); }, [slug]);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.declarationAccepted) { toast.error("Anda harus menyatakan kewenangan mewakili usaha."); return; }
-    setBusy(true);
-    try {
-      await api(`/api/claims/business/${encodeURIComponent(slug)}`, { method: "POST", body: JSON.stringify(form) });
-      toast.success("Permohonan klaim dikirim. TandaUsaha akan meninjau permohonan Anda.");
-      await load();
-    } catch (e) { toast.error(getError(e)); }
-    finally { setBusy(false); }
-  };
-
-  if (loading) return <div className="card card-pad">Memuat...</div>;
-  if (!profile) return <div className="card card-pad"><h2>Profil tidak ditemukan</h2><p className="muted">Profil bisnis tidak tersedia atau sudah disembunyikan.</p></div>;
-
-  const pending = myClaims.find((c) => c.status === "pending");
-  const approved = myClaims.find((c) => c.status === "approved");
-
-  return (
-    <div className="stack">
-      <div className="page-header">
-        <div>
-          <h2>Klaim bisnis</h2>
-          <p>Ajukan klaim kepemilikan untuk <strong>{profile.name}</strong>.</p>
-        </div>
-      </div>
-
-      <div className="card card-pad">
-        <h3 className="card-title">Status profil</h3>
-        <p><strong>Status klaim:</strong> {profile.claimStatus === "unclaimed" ? "Belum diklaim" : profile.claimStatus === "claimed" ? "Sudah diklaim" : profile.claimStatus}</p>
-        {profile.claimStatus === "unclaimed" && (
-          <p className="small muted">Profil ini bersumber dari data publik dan belum dikelola oleh pemilik. TandaUsaha akan meninjau permohonan sebelum memberikan akses.</p>
-        )}
-      </div>
-
-      {myClaims.length > 0 && (
-        <div className="card card-pad">
-          <h3 className="card-title">Riwayat permohonan Anda</h3>
-          <div className="table-wrap">
-            <table><thead><tr><th>Tanggal</th><th>Status</th><th>Catatan review</th></tr></thead>
-              <tbody>
-                {myClaims.map((c) => (
-                  <tr key={c.id}>
-                    <td className="small">{new Date(c.createdAt).toLocaleString("id-ID")}</td>
-                    <td><StatusBadge status={c.status} /></td>
-                    <td className="small muted">{c.reviewNote || "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {profile.claimStatus === "unclaimed" && !pending && !approved && (
-        <form className="card card-pad stack" onSubmit={submit}>
-          <h3 className="card-title">Form permohonan klaim</h3>
-          <div className="alert alert-info">Kami akan memeriksa permohonan ini secara manual. Saat review menunggu, Anda belum dapat mengubah profil.</div>
-          <label className="field"><span>Nama lengkap</span><input className="input" value={form.requesterName} onChange={(e) => setForm({ ...form, requesterName: e.target.value })} required minLength={2} maxLength={120} /></label>
-          <label className="field"><span>Peran dalam usaha</span><input className="input" value={form.requesterRole} onChange={(e) => setForm({ ...form, requesterRole: e.target.value })} placeholder="Contoh: pemilik, admin operasional, staf resmi" required minLength={2} maxLength={120} /></label>
-          <label className="field"><span>Email bisnis (opsional)</span><input className="input" type="email" value={form.requesterEmail} onChange={(e) => setForm({ ...form, requesterEmail: e.target.value })} placeholder="nama@usahaanda.com" /></label>
-          <label className="field"><span>Nomor WhatsApp/telepon bisnis</span><input className="input" value={form.requesterPhone} onChange={(e) => setForm({ ...form, requesterPhone: e.target.value })} placeholder="08xxxxxxxxxx" /></label>
-          <label className="field"><span>Metode bukti</span>
-            <select className="input" value={form.proofMethod} onChange={(e) => setForm({ ...form, proofMethod: e.target.value })}>
-              <option value="manual_review">Review manual oleh admin (default)</option>
-              <option value="official_website_admin">Saya dapat membuktikan kendali website/akun resmi</option>
-              <option value="business_email_domain">Saya memiliki email pada domain resmi usaha</option>
-            </select>
-          </label>
-          <label className="field"><span>Penjelasan hubungan dengan usaha</span><textarea className="input" rows={4} value={form.proofNote} onChange={(e) => setForm({ ...form, proofNote: e.target.value })} required minLength={10} maxLength={2000} placeholder="Jelaskan peran Anda dan bukti yang dapat ditinjau." /></label>
-          <label className="field"><span>Bukti tambahan (opsional)</span><textarea className="input" rows={3} value={form.websiteAdminProof} onChange={(e) => setForm({ ...form, websiteAdminProof: e.target.value })} maxLength={2000} placeholder="Contoh: URL halaman kontak resmi, akun sosial resmi, atau penjelasan akses admin. Jangan kirim kata sandi/OTP." /></label>
-          <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-            <input type="checkbox" checked={form.declarationAccepted} onChange={(e) => setForm({ ...form, declarationAccepted: e.target.checked })} />
-            <span className="small">Saya menyatakan bahwa saya berwenang mewakili usaha ini dan informasi yang saya kirim benar.</span>
-          </label>
-          <div className="form-actions">
-            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Mengirim..." : "Kirim permohonan klaim"}</button>
-          </div>
-        </form>
-      )}
-
-      {pending && <div className="alert alert-info">Permohonan klaim Anda sedang menunggu review admin.</div>}
-      {approved && <div className="alert alert-success">Klaim Anda disetujui. Jika akses belum muncul, muat ulang dashboard.</div>}
-    </div>
-  );
-}
-
 function AdminPage() {
   const stats = useAsync<any>(() => api("/api/admin/stats"), []);
   const businesses = useAsync<any[]>(() => api("/api/admin/businesses"), []);
   const verifications = useAsync<any[]>(() => api("/api/admin/verification-requests"), []);
   const reports = useAsync<any[]>(() => api("/api/admin/reports"), []);
-  const claims = useAsync<any[]>(() => api("/api/admin/claims"), []);
-  const reviewClaim = async (id: string, action: "approve" | "reject" | "revoke") => {
-    const note = prompt(action === "approve" ? "Catatan persetujuan (opsional):" : action === "revoke" ? "Alasan pencabutan:" : "Alasan penolakan:") ?? "";
-    if ((action === "reject" || action === "revoke") && note.trim().length < 3) { toast.error("Berikan alasan."); return; }
-    try {
-      await api(`/api/admin/claims/${id}/review`, { method: "POST", body: JSON.stringify({ action, note }) });
-      toast.success(action === "approve" ? "Klaim disetujui." : action === "revoke" ? "Klaim dicabut." : "Klaim ditolak.");
-      await Promise.all([claims.reload(), businesses.reload(), stats.reload()]);
-    } catch (e) { toast.error(getError(e)); }
-  };
   const review = async (id: string, action: string) => {
     const note = prompt("Catatan review:") ?? "";
     try {
@@ -4181,69 +4044,12 @@ function AdminPage() {
           ["Invoice", stats.data?.invoices],
           ["Verifikasi pending", stats.data?.pendingVerifications],
           ["Laporan terbuka", stats.data?.openReports],
-          ["Klaim pending", stats.data?.pendingClaims],
-          ["Profil belum diklaim", stats.data?.unclaimedProfiles],
         ].map(([label, val]) => (
           <div className="card stat" key={String(label)}>
             <div className="stat-label">{label}</div>
             <div className="stat-value">{val ?? "-"}</div>
           </div>
         ))}
-      </div>
-
-      <div className="card card-pad">
-        <h3 className="card-title">Permintaan klaim profil</h3>
-        <p className="small muted" style={{ marginTop: -4, marginBottom: 12 }}>Review manual klaim kepemilikan profil direktori yang belum diklaim.</p>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Bisnis</th>
-                <th>Pemohon</th>
-                <th>Bukti / Catatan</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(claims.data ?? []).map((r: any) => (
-                <tr key={r.id}>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{r.businessName}</div>
-                    <div className="small muted">/{r.businessSlug}</div>
-                  </td>
-                  <td>
-                    <div className="small">{r.requesterName} <span className="muted">({r.requesterRole})</span></div>
-                    <div className="small muted">{r.requesterAccountEmail}</div>
-                    {r.requesterEmail && r.requesterEmail !== r.requesterAccountEmail && <div className="small muted">Kontak: {r.requesterEmail}</div>}
-                    {r.requesterPhone && <div className="small muted">{r.requesterPhone}</div>}
-                  </td>
-                  <td>
-                    <div className="small"><strong>Metode:</strong> {r.proofMethod}</div>
-                    <div className="small muted" style={{ whiteSpace: "pre-wrap" }}>{r.proofNote}</div>
-                    {r.websiteAdminProof && <div className="small muted" style={{ whiteSpace: "pre-wrap" }}>Bukti admin web: {r.websiteAdminProof}</div>}
-                    {r.reviewNote && <div className="small" style={{ marginTop: 6 }}><strong>Catatan review:</strong> {r.reviewNote}</div>}
-                  </td>
-                  <td><StatusBadge status={r.status} /></td>
-                  <td>
-                    {r.status === "pending" && (
-                      <div className="row">
-                        <button className="btn btn-primary btn-sm" onClick={() => void reviewClaim(r.id, "approve")}>Setujui</button>
-                        <button className="btn btn-secondary btn-sm" onClick={() => void reviewClaim(r.id, "reject")}>Tolak</button>
-                      </div>
-                    )}
-                    {r.status === "approved" && (
-                      <button className="btn btn-secondary btn-sm" onClick={() => void reviewClaim(r.id, "revoke")}>Cabut</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {(claims.data ?? []).length === 0 && (
-                <tr><td colSpan={5} className="muted small">Belum ada permintaan klaim.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
       </div>
 
       <div className="card card-pad">

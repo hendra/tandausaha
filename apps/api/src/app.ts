@@ -14,7 +14,6 @@ import { verificationRoutes } from "./routes/verification.js";
 import { whatsappRoutes, whatsappWebhookRoutes } from "./routes/whatsapp.js";
 import { billingRoutes } from "./routes/billing.js";
 import { adminRoutes } from "./routes/admin.js";
-import { claimRoutes } from "./routes/claims.js";
 import { query } from "./db/pool.js";
 
 export const app = new Hono();
@@ -64,10 +63,6 @@ app.use("/api/admin/*", authMiddleware, async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
 });
-app.use("/api/claims/*", authMiddleware, async (c, next) => {
-  await next();
-  c.header("Cache-Control", "no-store");
-});
 
 app.get("/health", (c) => {
   c.header("Cache-Control", "no-store");
@@ -94,7 +89,6 @@ app.route("/api/workspaces/:workspaceId/verification", verificationRoutes);
 app.route("/api/workspaces/:workspaceId/whatsapp", whatsappRoutes);
 app.route("/api/workspaces/:workspaceId/billing", billingRoutes);
 app.route("/api/admin", adminRoutes);
-app.route("/api/claims", claimRoutes);
 app.route("/api/public", publicRoutes);
 app.route("/api/webhooks/whatsapp", whatsappWebhookRoutes);
 
