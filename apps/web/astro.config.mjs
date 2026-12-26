@@ -6,6 +6,7 @@ export default defineConfig({
   compressHTML: true,
   build: {
     inlineStylesheets: "auto",
+    format: "file",
   },
   prefetch: {
     prefetchAll: false,

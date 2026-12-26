@@ -10,7 +10,8 @@ const {
   imageAlt = 'TandaUsaha - Identitas digital untuk UMKM & bisnis lokal Indonesia',
   ogType = 'website',
 } = Astro.props;
-const canon = canonical ?? new URL(Astro.url.pathname, site).toString();
+const pathname = Astro.url.pathname.length > 1 ? Astro.url.pathname.replace(/\/+$/, '') : Astro.url.pathname;
+const canon = canonical ?? new URL(pathname, site).toString();
 ---
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />

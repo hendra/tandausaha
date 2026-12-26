@@ -4,7 +4,8 @@
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    "directory": ".deploy/assets"
+    "directory": ".deploy/assets",
+    "html_handling": "drop-trailing-slash"
   },
   "services": [
     {

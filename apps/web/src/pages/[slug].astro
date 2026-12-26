@@ -351,7 +351,16 @@ const jsonLd = business
           <header class="profile-hero">
             <div class="profile-cover-wrap">
               {business.coverUrl ? (
-                <img class="profile-cover" src={business.coverUrl} alt={`Cover ${business.name}`} decoding="async" />
+                <img
+                  class="profile-cover"
+                  src={business.coverUrl}
+                  alt={`Cover ${business.name}`}
+                  width="1200"
+                  height="230"
+                  loading="eager"
+                  fetchpriority="high"
+                  decoding="async"
+                />
               ) : (
                 <div class="profile-cover profile-cover--fallback" aria-hidden="true"></div>
               )}
@@ -502,7 +511,9 @@ const jsonLd = business
                           <img
                             src={url}
                             alt={`Galeri ${business.name} ${idx + 1}`}
-                            loading="lazy"
+                            width="800"
+                            height="600"
+                            loading={idx === 0 && !business.coverUrl ? 'eager' : 'lazy'}
                             decoding="async"
                           />
                         </button>
@@ -529,7 +540,7 @@ const jsonLd = business
                   </div>
                 ) : (
                   <div class="catalog-grid">
-                    {catalog.map((item: any) => (
+                    {catalog.map((item: any, idx: number) => (
                       <article class="catalog-item">
                         <div class="catalog-media">
                           {item.imageUrl ? (
@@ -540,7 +551,14 @@ const jsonLd = business
                               data-lightbox-alt={item.name}
                               aria-label={`Perbesar gambar ${item.name}`}
                             >
-                              <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" />
+                              <img
+                                src={item.imageUrl}
+                                alt={item.name}
+                                width="800"
+                                height="600"
+                                loading={idx === 0 && !business.coverUrl && galleryUrls.length === 0 ? 'eager' : 'lazy'}
+                                decoding="async"
+                              />
                             </button>
                           ) : (
                             <div class="catalog-placeholder" aria-hidden="true">

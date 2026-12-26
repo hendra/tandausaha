@@ -4,11 +4,13 @@ import BaseHead from '../components/BaseHead.astro';
 import Icon from '../components/Icon.astro';
 import type { IconName } from '../lib/icons';
 import QrPattern from '../components/QrPattern.astro';
+import { BLOG_POSTS } from '../data/blog';
 import { PUBLIC_APP_URL, PUBLIC_DASHBOARD_URL } from '../lib/env';
 import '../styles/homepage.css';
 
 const dash = PUBLIC_DASHBOARD_URL;
 const site = PUBLIC_APP_URL;
+const latestPosts = BLOG_POSTS.slice(0, 3);
 
 const TRUST = [
   'Gratis untuk memulai',
@@ -248,6 +250,8 @@ const orgSchema = {
                   <img
                     src="/images/kopi-nusantara.webp"
                     alt="Interior kedai Kopi Nusantara di Bandung"
+                    width="900"
+                    height="562"
                     class="tu-profile-img"
                     decoding="async"
                   />
@@ -370,6 +374,8 @@ const orgSchema = {
                 <img
                   src="/images/kopi-nusantara.webp"
                   alt="Interior kedai Kopi Nusantara di Bandung"
+                  width="900"
+                  height="562"
                   loading="lazy"
                   decoding="async"
                   style="width:100%;height:10rem;object-fit:cover;display:block"
@@ -513,6 +519,8 @@ const orgSchema = {
               <img
                 src="/images/kopi-nusantara.webp"
                 alt="Interior kedai Kopi Nusantara di Bandung"
+                width="900"
+                height="562"
                 loading="lazy"
                 decoding="async"
                 class="tu-browser-img"
@@ -617,7 +625,7 @@ const orgSchema = {
               {AUDIENCE.map((a) => (
                 <article class="tu-aud-card">
                   <div class="tu-aud-media">
-                    <img src={a.img} alt={a.alt} loading="lazy" decoding="async" class="tu-aud-img" />
+                    <img src={a.img} alt={a.alt} width="800" height="600" loading="lazy" decoding="async" class="tu-aud-img" />
                   </div>
                   <div class="tu-aud-body">
                     <h3>
@@ -631,6 +639,52 @@ const orgSchema = {
             </div>
           </div>
         </section>
+
+        <!-- Artikel Terbaru -->
+        {latestPosts.length > 0 && (
+          <section id="blog" class="tu-wrap tu-section">
+            <div class="tu-blog-head">
+              <div>
+                <p class="tu-eyebrow">Blog &amp; Panduan</p>
+                <h2 class="tu-h2" style="margin-top:0.5rem">Artikel terbaru untuk UMKM</h2>
+                <p class="tu-sub" style="max-width:34rem">
+                  Panduan praktis membangun profil bisnis online, katalog produk, dan invoice digital yang rapi.
+                </p>
+              </div>
+              <a href="/blog" class="tu-blog-all">
+                Semua artikel
+                <Icon name="arrow-right" size={16} />
+              </a>
+            </div>
+            <div class="tu-cards-3">
+              {latestPosts.map((post) => (
+                <article class="tu-blog-card">
+                  <div>
+                    <div class="tu-blog-meta">
+                      <span class="tu-blog-cat">{post.category}</span>
+                      <span>{post.readingMinutes} menit baca</span>
+                    </div>
+                    <h3 class="tu-blog-title">
+                      <a href={`/blog/${post.slug}`} class="tu-blog-link">{post.title}</a>
+                    </h3>
+                    <p class="tu-blog-desc">{post.description}</p>
+                  </div>
+                  <div class="tu-blog-foot">
+                    <span class="tu-blog-cta">Baca panduan →</span>
+                    <time datetime={post.publishedAt} class="tu-blog-date">
+                      {new Date(`${post.publishedAt}T00:00:00Z`).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        timeZone: 'UTC',
+                      })}
+                    </time>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <!-- FAQ -->
         <section id="faq" class="tu-wrap tu-section">
@@ -852,5 +906,102 @@ const orgSchema = {
         claimedBox?.classList.remove('tu-hidden');
       });
     </script>
+    <style>
+      .tu-blog-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 2rem;
+      }
+      .tu-blog-all {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--deep);
+      }
+      .tu-blog-all:hover {
+        text-decoration: underline;
+      }
+      .tu-blog-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.5rem;
+        border-radius: 1.25rem;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        transition: border-color 0.15s ease, transform 0.15s ease;
+      }
+      .tu-blog-card:hover {
+        border-color: var(--deep);
+        transform: translateY(-2px);
+      }
+      .tu-blog-link {
+        color: inherit;
+        text-decoration: none;
+      }
+      .tu-blog-link::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+      }
+      .tu-blog-link:focus-visible {
+        outline: none;
+      }
+      .tu-blog-link:focus-visible::after {
+        outline: 2px solid var(--deep);
+        outline-offset: 2px;
+      }
+      .tu-blog-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .tu-blog-cat {
+        font-weight: 700;
+        color: var(--deep);
+      }
+      .tu-blog-title {
+        margin: 0.75rem 0 0.5rem;
+        font-size: 1.125rem;
+        font-weight: 800;
+        line-height: 1.35;
+        color: var(--ink);
+      }
+      .tu-blog-card:hover .tu-blog-title {
+        color: var(--deep);
+      }
+      .tu-blog-desc {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      .tu-blog-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 0.875rem;
+        border-top: 1px solid var(--line);
+        font-size: 0.8rem;
+      }
+      .tu-blog-cta {
+        font-weight: 700;
+        color: var(--deep);
+      }
+      .tu-blog-date {
+        color: var(--muted);
+      }
+    </style>
   </body>
 </html>
