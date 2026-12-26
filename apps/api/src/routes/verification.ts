@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
 import { query } from "../db/pool.js";
 import { audit } from "../lib/audit.js";
-import { saveUpload, isAllowedDocument, getSignedDownloadUrl } from "../lib/storage.js";
+import { saveUpload, isAllowedImage, getSignedDownloadUrl } from "../lib/storage.js";
 
 export const verificationRoutes = new Hono();
 verificationRoutes.use("*", requireAuth);
@@ -109,9 +109,9 @@ verificationRoutes.post(
       );
     const body = await c.req.parseBody();
     const file = body["file"];
-    if (!(file instanceof File) || !isAllowedDocument(file))
+    if (!(file instanceof File) || !isAllowedImage(file, 1 * 1024 * 1024))
       return c.json(
-        { ok: false, error: { message: "Dokumen harus PDF/JPG/PNG/WEBP, maks 10MB." } },
+        { ok: false, error: { message: "Dokumen harus berupa gambar (JPG/PNG/WEBP/GIF), maks 1MB." } },
         400,
       );
     const stored = await saveUpload(file, `workspaces/${m.workspaceId}/verification`);

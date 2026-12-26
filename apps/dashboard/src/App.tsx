@@ -2896,6 +2896,20 @@ function VerificationPage({ ws }: { ws: Workspace }) {
     notes: "",
     declarationAccepted: false,
   });
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const validateVerificationImage = (file: File) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("File harus berupa gambar (JPG, PNG, WEBP, atau GIF).");
+      return false;
+    }
+    if (file.size <= 0 || file.size > 1 * 1024 * 1024) {
+      toast.error("Ukuran file maksimal 1 MB.");
+      return false;
+    }
+    return true;
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const check = verificationRequestSchema.safeParse(form);
@@ -2903,11 +2917,24 @@ function VerificationPage({ ws }: { ws: Workspace }) {
       toast.error(check.error.issues[0]?.message ?? "Data verifikasi tidak valid.");
       return;
     }
+    if (docFile && !validateVerificationImage(docFile)) {
+      return;
+    }
     try {
-      await api(`/api/workspaces/${ws.workspaceId}/verification`, {
+      const created = await api<{ id: string }>(`/api/workspaces/${ws.workspaceId}/verification`, {
         method: "POST",
         body: JSON.stringify(form),
       });
+      if (docFile && created?.id) {
+        const fd = new FormData();
+        fd.append("file", docFile);
+        await api(`/api/workspaces/${ws.workspaceId}/verification/${created.id}/documents`, {
+          method: "POST",
+          body: fd,
+        });
+      }
+      setDocFile(null);
+      if (docInputRef.current) docInputRef.current.value = "";
       toast.success("Permintaan verifikasi dikirim. Tim TandaUsaha akan meninjau.");
       await reload();
     } catch (e) {
@@ -2915,6 +2942,7 @@ function VerificationPage({ ws }: { ws: Workspace }) {
     }
   };
   const uploadDoc = async (requestId: string, file: File) => {
+    if (!validateVerificationImage(file)) return;
     const fd = new FormData();
     fd.append("file", file);
     try {
@@ -3062,6 +3090,46 @@ function VerificationPage({ ws }: { ws: Workspace }) {
                 placeholder="Informasi tambahan untuk tim review (opsional)"
                 maxLength={2000}
               />
+            </Field>
+            <Field
+              label="Dokumen / foto pendukung (opsional)"
+              hint="Format gambar (JPG, PNG, WEBP, GIF), maksimal 1 MB."
+            >
+              <input
+                ref={docInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  if (!file) {
+                    setDocFile(null);
+                    return;
+                  }
+                  if (!validateVerificationImage(file)) {
+                    e.target.value = "";
+                    setDocFile(null);
+                    return;
+                  }
+                  setDocFile(file);
+                }}
+              />
+              {docFile && (
+                <div className="small muted" style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 8 }}>
+                  <span>
+                    {docFile.name} ({Math.max(1, Math.round(docFile.size / 1024))} KB)
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setDocFile(null);
+                      if (docInputRef.current) docInputRef.current.value = "";
+                    }}
+                  >
+                    Hapus
+                  </button>
+                </div>
+              )}
             </Field>
             <label className="inline-check small">
               <input

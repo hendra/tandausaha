@@ -235,7 +235,7 @@ describe("db integration (real app + dedicated local test database; auth adapter
     const requestId = vrBody.data.id;
 
     const form = new FormData();
-    form.append("file", new File(["%PDF-1.4 fake"], "doc.pdf", { type: "application/pdf" }));
+    form.append("file", new File(["fake-png"], "doc.png", { type: "image/png" }));
     const up = await app.request(`/api/workspaces/${wsId}/verification/${requestId}/documents`, {
       method: "POST",
       headers: await authed(owner.token, wsId),
@@ -243,7 +243,7 @@ describe("db integration (real app + dedicated local test database; auth adapter
     });
     const upBody = await json(up);
     expect(up.status).toBe(201);
-    expect(upBody.data.original_name).toBe("doc.pdf");
+    expect(upBody.data.original_name).toBe("doc.png");
 
     // other workspace cannot list owner's verification requests
     const otherList = await app.request(`/api/workspaces/${wsId}/verification`, {
@@ -320,7 +320,7 @@ describe("db integration (real app + dedicated local test database; auth adapter
       });
       const vrBody = await json(vr);
       const form = new FormData();
-      form.append("file", new File(["secret"], "secret.pdf", { type: "application/pdf" }));
+      form.append("file", new File(["secret"], "secret.png", { type: "image/png" }));
       const up = await app.request(`/api/workspaces/${wsId}/verification/${vrBody.data.id}/documents`, { method:"POST", headers: await authed(owner.token, wsId), body: form });
       const upBody = await json(up);
       expect(up.status).toBe(201);
