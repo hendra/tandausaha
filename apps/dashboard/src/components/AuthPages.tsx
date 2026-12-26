@@ -29,7 +29,7 @@ function slugify(s: string) {
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="tu-auth-logo">
-      <LogoMark className="tu-auth-logo-mark" size={38} />
+      <LogoMark className="tu-auth-logo-mark" size={38} light={light} />
       <span
         className={`tu-auth-logo-text${light ? " tu-auth-logo-text--light" : ""}`}
       >

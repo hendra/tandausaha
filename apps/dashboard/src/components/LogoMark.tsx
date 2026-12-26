@@ -3,12 +3,15 @@ import { useId } from "react";
 interface LogoMarkProps {
   className?: string;
   size?: number;
+  light?: boolean;
 }
 
-export function LogoMark({ className = "brand-mark", size = 38 }: LogoMarkProps) {
+export function LogoMark({ className = "brand-mark", size = 38, light = false }: LogoMarkProps) {
   const uid = useId().replace(/:/g, "");
   const gradId = `tu-logo-grad-${uid}`;
   const maskId = `tu-shop-mask-${uid}`;
+  const mainFill = light ? "#ffffff" : `url(#${gradId})`;
+  const checkStroke = light ? "#4f46e5" : "#ffffff";
 
   return (
     <svg
@@ -46,14 +49,14 @@ export function LogoMark({ className = "brand-mark", size = 38 }: LogoMarkProps)
           <circle cx="47.5" cy="46.5" r="13.5" fill="#000" />
         </mask>
       </defs>
-      <g fill={`url(#${gradId})`} mask={`url(#${maskId})`}>
+      <g fill={mainFill} mask={`url(#${maskId})`}>
         <rect x="6" y="7" width="48" height="16.5" rx="5.5" />
         <rect x="13" y="18" width="34" height="36" rx="4.5" />
       </g>
-      <circle cx="47.5" cy="46.5" r="11" fill={`url(#${gradId})`} />
+      <circle cx="47.5" cy="46.5" r="11" fill={mainFill} />
       <path
         d="M 42.8 46.7 L 46.1 50 L 52.6 43.5"
-        stroke="#fff"
+        stroke={checkStroke}
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"

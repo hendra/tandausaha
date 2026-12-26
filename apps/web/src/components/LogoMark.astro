@@ -8,8 +8,8 @@ interface Props {
 const { idPrefix = 'tu', class: className = 'logo-mark', light = false } = Astro.props;
 const gradId = `${idPrefix}-logo-grad`;
 const maskId = `${idPrefix}-shop-mask`;
-const stopStart = light ? '#a5b4fc' : '#3346f0';
-const stopEnd = light ? '#d8b4fe' : '#7c2ae8';
+const mainFill = light ? '#ffffff' : `url(#${gradId})`;
+const checkStroke = light ? '#4f46e5' : '#ffffff';
 ---
 <svg
   class={className}
@@ -22,8 +22,8 @@ const stopEnd = light ? '#d8b4fe' : '#7c2ae8';
 >
   <defs>
     <linearGradient id={gradId} x1="6" y1="7" x2="58.5" y2="57.5" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color={stopStart} />
-      <stop offset="100%" stop-color={stopEnd} />
+      <stop offset="0%" stop-color="#3346f0" />
+      <stop offset="100%" stop-color="#7c2ae8" />
     </linearGradient>
     <mask id={maskId}>
       <rect width="64" height="64" fill="#fff" />
@@ -59,7 +59,7 @@ const stopEnd = light ? '#d8b4fe' : '#7c2ae8';
     </mask>
   </defs>
 
-  <g fill={`url(#${gradId})`} mask={`url(#${maskId})`}>
+  <g fill={mainFill} mask={`url(#${maskId})`}>
     <!-- Storefront roof -->
     <rect x="6" y="7" width="48" height="16.5" rx="5.5" />
     <!-- Storefront body -->
@@ -67,10 +67,10 @@ const stopEnd = light ? '#d8b4fe' : '#7c2ae8';
   </g>
 
   <!-- Verified checkmark badge -->
-  <circle cx="47.5" cy="46.5" r="11" fill={`url(#${gradId})`} />
+  <circle cx="47.5" cy="46.5" r="11" fill={mainFill} />
   <path
     d="M 42.8 46.7 L 46.1 50 L 52.6 43.5"
-    stroke="#fff"
+    stroke={checkStroke}
     stroke-width="2.8"
     stroke-linecap="round"
     stroke-linejoin="round"

@@ -305,7 +305,7 @@ function DashboardShell({
         <div aria-hidden="true" className="sidebar-glow-tl" />
         <div aria-hidden="true" className="sidebar-glow-br" />
         <a className="brand" href={PUBLIC_APP_URL} target="_blank" rel="noopener noreferrer" aria-label="Buka website TandaUsaha">
-          <LogoMark className="brand-mark" size={40} />
+          <LogoMark className="brand-mark" size={40} light />
           <div>
             <div className="brand-name">TandaUsaha</div>
             <span className="brand-tag">Dashboard usaha</span>
@@ -395,7 +395,7 @@ function DashboardShell({
             aria-label="Buka website TandaUsaha"
             style={{ display: "flex", alignItems: "center", gap: 10, color: "inherit", textDecoration: "none", minWidth: 0 }}
           >
-            <LogoMark className="brand-mark" size={34} />
+            <LogoMark className="brand-mark" size={34} light />
             <div style={{ minWidth: 0 }}>
               <div className="brand-name" style={{ fontSize: 15 }}>TandaUsaha</div>
               <span className="brand-tag" style={{ fontSize: 11 }}>{ws.role} · {ws.planId}</span>
