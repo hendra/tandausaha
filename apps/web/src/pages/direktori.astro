@@ -52,12 +52,20 @@ try {
         </div>
       ) : (
         <div class="dir-grid">
-          {data.items.map((item: any) => (
+          {data.items.map((item: any, idx: number) => (
             <a class="dir-card" href={`/${item.slug}`} style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
               <div>
                 {item.coverUrl ? (
                   <div class="dir-card-cover">
-                    <img src={item.coverUrl} alt={`Sampul ${item.name}`} loading="lazy" decoding="async" />
+                    <img
+                      src={item.coverUrl}
+                      alt={`Sampul ${item.name}`}
+                      width="640"
+                      height="256"
+                      loading={idx < 3 ? 'eager' : 'lazy'}
+                      fetchpriority={idx === 0 ? 'high' : undefined}
+                      decoding="async"
+                    />
                   </div>
                 ) : (
                   <div class="dir-card-cover dir-card-cover--fallback" aria-hidden="true" />
@@ -67,7 +75,9 @@ try {
                     <img
                       src={item.logoUrl}
                       alt={item.name}
-                      loading="lazy"
+                      width="48"
+                      height="48"
+                      loading={idx < 3 ? 'eager' : 'lazy'}
                       decoding="async"
                       style="width:48px;height:48px;border-radius:12px;object-fit:cover;border:1px solid var(--line);flex-shrink:0"
                     />
