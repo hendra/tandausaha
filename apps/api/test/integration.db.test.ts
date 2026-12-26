@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runner } from "node-pg-migrate";
 
@@ -468,4 +471,376 @@ describe("db integration (real app + dedicated local test database; auth adapter
     expect(publicRes.status).toBe(200);
     expect(publicBody.data.threads).toBe("@usahathreads");
   });
+
+  it("imports unclaimed profile, supports claim review, and blocks overwrite/duplicate approval", async () => {
+    // Create admin user (platform admin via DB flag)
+    const admin = await register("Admin", "admin-claim@example.test", "Admin WS");
+    await pool.query(`UPDATE users SET is_platform_admin=true WHERE email=$1`, ["admin-claim@example.test"]);
+
+    // Simulate imported unclaimed profile (no memberships)
+    const ws = await pool.query(
+      `INSERT INTO workspaces (name, plan_id, created_by, is_system, system_kind)
+       VALUES ('[Imported] Warung Contoh','free',NULL,true,'imported_unclaimed_profile') RETURNING id`,
+    );
+    const wsId = ws.rows[0].id as string;
+    const bp = await pool.query(
+      `INSERT INTO business_profiles (workspace_id,name,slug,description,category,location,is_published,verification_badge,claim_status,source_kind)
+       VALUES ($1,'Warung Contoh','warung-contoh-unclaimed','Deskripsi sumber publik.','Kuliner & F&B','Bandung, Jawa Barat',true,'self_declared','unclaimed','imported_public') RETURNING id`,
+      [wsId],
+    );
+    const profileId = bp.rows[0].id as string;
+
+    // Public listing shows unclaimed
+    const dir = await app.request(`/api/public/directory?q=Warung%20Contoh`);
+    const dirBody = await json(dir);
+    expect(dir.status).toBe(200);
+    const item = dirBody.data.items.find((x: any) => x.slug === "warung-contoh-unclaimed");
+    expect(item).toBeTruthy();
+    expect(item.claimStatus).toBe("unclaimed");
+
+    // Public profile shows unclaimed
+    const pub = await app.request(`/api/public/business/warung-contoh-unclaimed`);
+    const pubBody = await json(pub);
+    expect(pub.status).toBe(200);
+    expect(pubBody.data.claimStatus).toBe("unclaimed");
+
+    // Claimant submits claim
+    const claimant = await register("Pemilik", "pemilik@example.test", "WS Pemilik");
+    const claimRes = await app.request(`/api/claims/business/warung-contoh-unclaimed`, {
+      method: "POST",
+      headers: { ...(await authed(claimant.token)), "content-type": "application/json" },
+      body: JSON.stringify({
+        requesterName: "Budi Pemilik",
+        requesterRole: "Pemilik",
+        requesterEmail: "pemilik@example.test",
+        requesterPhone: "081234567890",
+        proofMethod: "manual_review",
+        proofNote: "Saya pemilik usaha dan dapat menunjukkan bukti operasional.",
+        websiteAdminProof: "",
+        declarationAccepted: true,
+      }),
+    });
+    const claimBody = await json(claimRes);
+    expect(claimRes.status).toBe(201);
+    expect(claimBody.data.status).toBe("pending");
+
+    // Second claimant cannot submit while another pending claim exists
+    const other = await register("Orang Lain", "other-claim@example.test", "WS Lain");
+    const claim2 = await app.request(`/api/claims/business/warung-contoh-unclaimed`, {
+      method: "POST",
+      headers: { ...(await authed(other.token)), "content-type": "application/json" },
+      body: JSON.stringify({
+        requesterName: "Orang Lain",
+        requesterRole: "Staf",
+        requesterEmail: "other-claim@example.test",
+        requesterPhone: "081200000000",
+        proofMethod: "manual_review",
+        proofNote: "Saya ingin mencoba klaim profil ini.",
+        websiteAdminProof: "",
+        declarationAccepted: true,
+      }),
+    });
+    expect(claim2.status).toBe(409);
+
+    // Non-admin cannot review claims
+    const forbiddenReview = await app.request(`/api/admin/claims/${claimBody.data.id}/review`, {
+      method: "POST",
+      headers: { ...(await authed(other.token)), "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve", note: "coba" }),
+    });
+    expect(forbiddenReview.status).toBe(403);
+
+    // Admin approves
+    const reviewRes = await app.request(`/api/admin/claims/${claimBody.data.id}/review`, {
+      method: "POST",
+      headers: { ...(await authed(admin.token)), "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve", note: "Bukti cukup." }),
+    });
+    const reviewBody = await json(reviewRes);
+    expect(reviewRes.status).toBe(200);
+    expect(reviewBody.data.status).toBe("approved");
+
+    // Second approve attempt on same claim is rejected
+    const reviewAgain = await app.request(`/api/admin/claims/${claimBody.data.id}/review`, {
+      method: "POST",
+      headers: { ...(await authed(admin.token)), "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve", note: "lagi" }),
+    });
+    expect(reviewAgain.status).toBe(409);
+
+    // Profile now claimed and claimant has workspace access only to that workspace
+    const claimedPub = await app.request(`/api/public/business/warung-contoh-unclaimed`);
+    const claimedPubBody = await json(claimedPub);
+    expect(claimedPubBody.data.claimStatus).toBe("claimed");
+
+    const member = await pool.query(`SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, claimant.body.data.user.id]);
+    expect(member.rows[0]?.role).toBe("owner");
+    const otherMember = await pool.query(`SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, other.body.data.user.id]);
+    expect(otherMember.rowCount).toBe(0);
+
+    // Claimed profile should not be overwritten by import-like update logic (simulate): ensure claim_status still claimed
+    const bpAfter = await pool.query(`SELECT claim_status FROM business_profiles WHERE id=$1`, [profileId]);
+    expect(bpAfter.rows[0].claim_status).toBe("claimed");
+
+    // Hidden profile disappears from public/sitemap
+    await pool.query(`UPDATE business_profiles SET directory_hidden_at=now(), is_published=false WHERE id=$1`, [profileId]);
+    const hiddenPub = await app.request(`/api/public/business/warung-contoh-unclaimed`);
+    expect(hiddenPub.status).toBe(404);
+    const sitemap = await app.request(`/api/public/sitemap-businesses`);
+    const sitemapBody = await json(sitemap);
+    expect(sitemapBody.data.find((x: any) => x.slug === "warung-contoh-unclaimed")).toBeFalsy();
+  });
+
+  it("rejects claim without granting access and revocation removes granted access", async () => {
+    const admin = await register("Admin2", "admin2-claim@example.test", "Admin2 WS");
+    await pool.query(`UPDATE users SET is_platform_admin=true WHERE email=$1`, ["admin2-claim@example.test"]);
+
+    const ws = await pool.query(`INSERT INTO workspaces (name, plan_id, created_by, is_system, system_kind) VALUES ('[Imported] Toko Cabut','free',NULL,true,'imported_unclaimed_profile') RETURNING id`);
+    const wsId = ws.rows[0].id as string;
+    await pool.query(`INSERT INTO business_profiles (workspace_id,name,slug,description,category,location,is_published,verification_badge,claim_status,source_kind) VALUES ($1,'Toko Cabut','toko-cabut','Desc','Retail & Toko','Jakarta',true,'self_declared','unclaimed','imported_public')`, [wsId]);
+
+    const claimant = await register("Calon", "calon-cabut@example.test", "WS Calon");
+    // reject flow
+    const claimRes = await app.request(`/api/claims/business/toko-cabut`, { method:"POST", headers:{...(await authed(claimant.token)), "content-type":"application/json"}, body: JSON.stringify({ requesterName:"Calon", requesterRole:"Pemilik", requesterEmail:"calon-cabut@example.test", requesterPhone:"081234567891", proofMethod:"manual_review", proofNote:"Saya pemilik toko cabut ini.", websiteAdminProof:"", declarationAccepted:true }) });
+    const claimBody = await json(claimRes);
+    expect(claimRes.status).toBe(201);
+    const rejectRes = await app.request(`/api/admin/claims/${claimBody.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"reject", note:"Bukti kurang." }) });
+    expect(rejectRes.status).toBe(200);
+    const memberAfterReject = await pool.query(`SELECT 1 FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, claimant.body.data.user.id]);
+    expect(memberAfterReject.rowCount).toBe(0);
+
+    // new claim then approve then revoke
+    const claimRes2 = await app.request(`/api/claims/business/toko-cabut`, { method:"POST", headers:{...(await authed(claimant.token)), "content-type":"application/json"}, body: JSON.stringify({ requesterName:"Calon", requesterRole:"Pemilik", requesterEmail:"calon-cabut@example.test", requesterPhone:"081234567891", proofMethod:"manual_review", proofNote:"Saya pemilik toko cabut ini (bukti lengkap).", websiteAdminProof:"", declarationAccepted:true }) });
+    const claim2 = await json(claimRes2);
+    expect(claimRes2.status).toBe(201);
+    const approveRes = await app.request(`/api/admin/claims/${claim2.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"approve", note:"ok" }) });
+    expect(approveRes.status).toBe(200);
+    const memberAfterApprove = await pool.query(`SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, claimant.body.data.user.id]);
+    expect(memberAfterApprove.rows[0]?.role).toBe("owner");
+
+    const revokeRes = await app.request(`/api/admin/claims/${claim2.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"revoke", note:"Sengketa kepemilikan." }) });
+    expect(revokeRes.status).toBe(200);
+    const memberAfterRevoke = await pool.query(`SELECT 1 FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, claimant.body.data.user.id]);
+    expect(memberAfterRevoke.rowCount).toBe(0);
+    const profileAfter = await pool.query(`SELECT claim_status, is_published, directory_hidden_at FROM business_profiles WHERE workspace_id=$1`, [wsId]);
+    expect(profileAfter.rows[0].claim_status).toBe("unclaimed");
+    expect(profileAfter.rows[0].is_published).toBe(false);
+    expect(profileAfter.rows[0].directory_hidden_at).not.toBeNull();
+    // Revoked profile must not be public until reviewed.
+    const publicAfterRevoke = await app.request(`/api/public/business/toko-cabut`);
+    expect(publicAfterRevoke.status).toBe(404);
+  });
+
+  it("blocks approval when workspace already has memberships and never touches pre-existing access", async () => {
+    const admin = await register("Admin3", "admin3-claim@example.test", "Admin3 WS");
+    await pool.query(`UPDATE users SET is_platform_admin=true WHERE email=$1`, ["admin3-claim@example.test"]);
+
+    const ws = await pool.query(`INSERT INTO workspaces (name, plan_id, created_by, is_system, system_kind) VALUES ('[Imported] Toko Multi','free',NULL,true,'imported_unclaimed_profile') RETURNING id`);
+    const wsId = ws.rows[0].id as string;
+    await pool.query(`INSERT INTO business_profiles (workspace_id,name,slug,description,category,location,is_published,verification_badge,claim_status,source_kind) VALUES ($1,'Toko Multi','toko-multi','Desc','Retail & Toko','Bandung',true,'self_declared','unclaimed','imported_public')`, [wsId]);
+
+    // pre-existing member that must NOT be removed or upgraded by claim approval
+    const existing = await register("Existing Member", "existing-member@example.test", "WS Existing");
+    await pool.query(`INSERT INTO workspace_memberships (workspace_id,user_id,role) VALUES ($1,$2,'member')`, [wsId, existing.body.data.user.id]);
+
+    const claimant = await register("Claimant Multi", "claimant-multi@example.test", "WS Claimant");
+    const claimRes = await app.request(`/api/claims/business/toko-multi`, { method:"POST", headers:{...(await authed(claimant.token)), "content-type":"application/json"}, body: JSON.stringify({ requesterName:"Claimant Multi", requesterRole:"Pemilik", requesterEmail:"claimant-multi@example.test", requesterPhone:"081234567892", proofMethod:"manual_review", proofNote:"Saya pemilik toko multi ini.", websiteAdminProof:"", declarationAccepted:true }) });
+    const claim = await json(claimRes);
+    expect(claimRes.status).toBe(201);
+
+    const approveRes = await app.request(`/api/admin/claims/${claim.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"approve", note:"ok" }) });
+    expect(approveRes.status).toBe(409);
+    const approveBody = await json(approveRes);
+    expect(String(approveBody.error.message)).toMatch(/membership/i);
+
+    // no access granted to claimant; existing member untouched
+    const claimantMember = await pool.query(`SELECT 1 FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, claimant.body.data.user.id]);
+    expect(claimantMember.rowCount).toBe(0);
+    const existingMember = await pool.query(`SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2`, [wsId, existing.body.data.user.id]);
+    expect(existingMember.rows[0]?.role).toBe("member");
+    const profileAfter = await pool.query(`SELECT claim_status FROM business_profiles WHERE id=$1`, [(await pool.query(`SELECT id FROM business_profiles WHERE slug='toko-multi'`)).rows[0].id]);
+    expect(profileAfter.rows[0].claim_status).toBe("unclaimed");
+  });
+
+  it("prevents dual approval/access: DB unique pending-per-profile and profile-claimed guard block races", async () => {
+    const admin = await register("Admin4", "admin4-claim@example.test", "Admin4 WS");
+    await pool.query(`UPDATE users SET is_platform_admin=true WHERE email=$1`, ["admin4-claim@example.test"]);
+
+    const ws = await pool.query(`INSERT INTO workspaces (name, plan_id, created_by, is_system, system_kind) VALUES ('[Imported] Toko Race','free',NULL,true,'imported_unclaimed_profile') RETURNING id`);
+    const wsId = ws.rows[0].id as string;
+    const bp = await pool.query(`INSERT INTO business_profiles (workspace_id,name,slug,description,category,location,is_published,verification_badge,claim_status,source_kind) VALUES ($1,'Toko Race','toko-race','Desc','Retail & Toko','Jakarta',true,'self_declared','unclaimed','imported_public') RETURNING id`, [wsId]);
+    const profileId = bp.rows[0].id as string;
+
+    const c1 = await register("Claimer 1", "claimer1-race@example.test", "WS C1");
+    const c2 = await register("Claimer 2", "claimer2-race@example.test", "WS C2");
+    const claim1 = await app.request(`/api/claims/business/toko-race`, { method:"POST", headers:{...(await authed(c1.token)), "content-type":"application/json", "x-forwarded-for":"203.0.113.99"}, body: JSON.stringify({ requesterName:"Claimer 1", requesterRole:"Pemilik", requesterEmail:"claimer1-race@example.test", requesterPhone:"081200000001", proofMethod:"manual_review", proofNote:"Saya pemilik toko race ini.", websiteAdminProof:"", declarationAccepted:true }) });
+    const claim1Body = await json(claim1);
+    expect(claim1.status).toBe(201);
+
+    // DB-level guard: only one pending claim per profile while pending exists.
+    await expect(pool.query(`INSERT INTO business_claim_requests (business_profile_id,workspace_id,requester_user_id,status,requester_name,requester_role,requester_email,requester_phone,proof_method,proof_note,website_admin_proof) VALUES ($1,$2,$3,'pending','Claimer 2','Pemilik','claimer2-race@example.test','081200000002','manual_review','race','')`, [profileId, wsId, c2.body.data.user.id])).rejects.toThrow();
+
+    // Approve first claim.
+    const approve1 = await app.request(`/api/admin/claims/${claim1Body.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"approve", note:"ok" }) });
+    expect(approve1.status).toBe(200);
+
+    // A stale pending claim (legacy race simulation) cannot be approved after profile already claimed.
+    const stale = await pool.query(`INSERT INTO business_claim_requests (business_profile_id,workspace_id,requester_user_id,status,requester_name,requester_role,requester_email,requester_phone,proof_method,proof_note,website_admin_proof) VALUES ($1,$2,$3,'pending','Claimer 2','Pemilik','claimer2-race@example.test','081200000002','manual_review','race','') RETURNING id`, [profileId, wsId, c2.body.data.user.id]);
+    // stale insert may succeed only if no pending unique index applies; if it fails, the DB guard is even stronger.
+    const staleId = stale.rows[0]?.id;
+    if (staleId) {
+      const approve2 = await app.request(`/api/admin/claims/${staleId}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"approve", note:"coba" }) });
+      expect(approve2.status).toBe(409);
+    }
+
+    const members = await pool.query(`SELECT user_id, role FROM workspace_memberships WHERE workspace_id=$1`, [wsId]);
+    expect(members.rowCount).toBe(1);
+    expect(members.rows[0].user_id).toBe(c1.body.data.user.id);
+    expect(members.rows[0].role).toBe("owner");
+  });
+
+  it("handles concurrent approve requests: only one succeeds and only one owner membership is granted", async () => {
+    const admin = await register("Admin5", "admin5-claim@example.test", "Admin5 WS");
+    await pool.query(`UPDATE users SET is_platform_admin=true WHERE email=$1`, ["admin5-claim@example.test"]);
+
+    const ws = await pool.query(`INSERT INTO workspaces (name, plan_id, created_by, is_system, system_kind) VALUES ('[Imported] Toko Concurrent','free',NULL,true,'imported_unclaimed_profile') RETURNING id`);
+    const wsId = ws.rows[0].id as string;
+    await pool.query(`INSERT INTO business_profiles (workspace_id,name,slug,description,category,location,is_published,verification_badge,claim_status,source_kind) VALUES ($1,'Toko Concurrent','toko-concurrent','Desc','Retail & Toko','Jakarta',true,'self_declared','unclaimed','imported_public')`, [wsId]);
+
+    const claimant = await register("Claimer Concurrent", "claimer-concurrent@example.test", "WS CC");
+    const claimRes = await app.request(`/api/claims/business/toko-concurrent`, { method:"POST", headers:{...(await authed(claimant.token)), "content-type":"application/json", "x-forwarded-for":"203.0.113.88"}, body: JSON.stringify({ requesterName:"Claimer Concurrent", requesterRole:"Pemilik", requesterEmail:"claimer-concurrent@example.test", requesterPhone:"081200000099", proofMethod:"manual_review", proofNote:"Saya pemilik toko concurrent ini.", websiteAdminProof:"", declarationAccepted:true }) });
+    const claimBody = await json(claimRes);
+    expect(claimRes.status).toBe(201);
+
+    const req = async () => app.request(`/api/admin/claims/${claimBody.data.id}/review`, { method:"POST", headers:{...(await authed(admin.token)), "content-type":"application/json"}, body: JSON.stringify({ action:"approve", note:"ok" }) });
+    const [r1, r2] = await Promise.all([req(), req()]);
+    const statuses = [r1.status, r2.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const members = await pool.query(`SELECT user_id, role FROM workspace_memberships WHERE workspace_id=$1`, [wsId]);
+    expect(members.rowCount).toBe(1);
+    expect(members.rows[0].user_id).toBe(claimant.body.data.user.id);
+    expect(members.rows[0].role).toBe("owner");
+    const claimRow = await pool.query(`SELECT status FROM business_claim_requests WHERE id=$1`, [claimBody.data.id]);
+    expect(claimRow.rows[0].status).toBe("approved");
+  });
+
+  it("import script does not swap fields across records sharing same website (initial + rerun + claimed untouched)", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tu-import-"));
+    const datasetPath = path.join(tmp, "dataset.json");
+    const makeItem = (n: number, extra: Record<string, any> = {}) => ({
+      name: `Usaha ${n}`,
+      slug: `usaha-${n}`,
+      category: `Kategori ${n}`,
+      tagline: `Tagline ${n}`,
+      description: `Deskripsi usaha ${n} yang unik.`,
+      location: `Kota ${n}`,
+      province: `Provinsi ${n}`,
+      regency: `Regency ${n}`,
+      district: `District ${n}`,
+      village: `Village ${n}`,
+      address: `Jl. Alamat ${n} No.${n}`,
+      google_maps_url: `https://maps.example.com/${n}`,
+      opening_hours: `0${n}.00-1${n}.00`,
+      phone: `021000000${n}`,
+      whatsapp: `081200000${n}`,
+      email: `usaha${n}@example.test`,
+      website: "https://shared-website.example.com/",
+      instagram: `https://instagram.com/usaha${n}`,
+      facebook: `https://facebook.com/usaha${n}`,
+      tiktok: `https://tiktok.com/@usaha${n}`,
+      linkedin: `https://linkedin.com/company/usaha${n}`,
+      threads: `https://threads.net/@usaha${n}`,
+      sources: [
+        { url: `https://shared-website.example.com/page-${n}`, checked_at: "2026-05-26", fields: ["name","address","phone","website"], note: `sumber ${n}` },
+        { url: `https://shared-website.example.com/about-${n}`, checked_at: "2026-05-26", fields: ["description","opening_hours"], note: `sumber about ${n}` },
+      ],
+      ...extra,
+    });
+    const items = [makeItem(1), makeItem(2), makeItem(3, { website: "https://unique-website-3.example.com/" })];
+    fs.writeFileSync(datasetPath, JSON.stringify({ generated_at: "2026-05-26", items }, null, 2));
+
+    const runImport = () => {
+      const r = spawnSync("bunx", ["tsx", path.resolve(__dirname, "../src/scripts/import-unclaimed-businesses.ts"), "--apply", "--file", datasetPath, "--database-url", TEST_DB!], {
+        cwd: path.resolve(__dirname, ".."),
+        env: { ...process.env, DATABASE_URL: TEST_DB! },
+        encoding: "utf8",
+        timeout: 120000,
+      });
+      return r;
+    };
+
+    const r1 = runImport();
+    expect(r1.status, r1.stderr + r1.stdout).toBe(0);
+    const out1 = JSON.parse(r1.stdout.trim() || "{}");
+    expect(out1.failed).toBe(0);
+    expect((out1.inserted + out1.updated)).toBe(3);
+
+    const snapshot = async () => {
+      const bp = await pool.query(`SELECT slug,name,tagline,description,category,location,province,regency,district,village,address,google_maps_url,opening_hours,phone,whatsapp,email,website,instagram,facebook,tiktok,linkedin,threads,claim_status,source_kind,is_published,directory_hidden_at,import_batch_id,last_imported_at IS NOT NULL as has_imported_at FROM business_profiles WHERE slug IN ('usaha-1','usaha-2','usaha-3') ORDER BY slug`);
+      const src = await pool.query(`SELECT bp.slug, s.field_name, s.source_url, s.note FROM business_profile_sources s JOIN business_profiles bp ON bp.id=s.business_profile_id WHERE bp.slug IN ('usaha-1','usaha-2','usaha-3') ORDER BY bp.slug, s.field_name, s.source_url`);
+      return { bp: bp.rows, src: src.rows };
+    };
+    const s1 = await snapshot();
+    expect(s1.bp).toHaveLength(3);
+    const bySlug = Object.fromEntries(s1.bp.map((r: any) => [r.slug, r]));
+    for (const n of [1,2,3]) {
+      const r = bySlug[`usaha-${n}`];
+      expect(r.name).toBe(`Usaha ${n}`);
+      expect(r.tagline).toBe(`Tagline ${n}`);
+      expect(r.description).toBe(`Deskripsi usaha ${n} yang unik.`);
+      expect(r.category).toBe(`Kategori ${n}`);
+      expect(r.location).toBe(`Kota ${n}`);
+      expect(r.province).toBe(`Provinsi ${n}`);
+      expect(r.regency).toBe(`Regency ${n}`);
+      expect(r.district).toBe(`District ${n}`);
+      expect(r.village).toBe(`Village ${n}`);
+      expect(r.address).toBe(`Jl. Alamat ${n} No.${n}`);
+      expect(r.google_maps_url).toBe(`https://maps.example.com/${n}`);
+      expect(r.opening_hours).toBe(`0${n}.00-1${n}.00`);
+      expect(r.phone).toBe(`021000000${n}`);
+      expect(r.whatsapp).toBe(`081200000${n}`);
+      expect(r.email).toBe(`usaha${n}@example.test`);
+      expect(r.website).toBe(n === 3 ? "https://unique-website-3.example.com/" : "https://shared-website.example.com/");
+      expect(r.instagram).toBe(`https://instagram.com/usaha${n}`);
+      expect(r.facebook).toBe(`https://facebook.com/usaha${n}`);
+      expect(r.tiktok).toBe(`https://tiktok.com/@usaha${n}`);
+      expect(r.linkedin).toBe(`https://linkedin.com/company/usaha${n}`);
+      expect(r.threads).toBe(`https://threads.net/@usaha${n}`);
+      expect(r.claim_status).toBe("unclaimed");
+      expect(r.source_kind).toBe("imported_public");
+      expect(r.is_published).toBe(true);
+      expect(r.directory_hidden_at).toBeNull();
+      expect(r.import_batch_id).toBe("dataset.json");
+      expect(r.has_imported_at).toBe(true);
+    }
+    // sources belong to correct profile (not swapped)
+    const srcBySlug: Record<string, any[]> = {};
+    for (const row of s1.src) { (srcBySlug[row.slug] ||= []).push(row); }
+    expect(srcBySlug["usaha-1"].some((x:any)=>x.source_url.includes("page-1"))).toBe(true);
+    expect(srcBySlug["usaha-1"].some((x:any)=>x.source_url.includes("page-2"))).toBe(false);
+    expect(srcBySlug["usaha-2"].some((x:any)=>x.source_url.includes("page-2"))).toBe(true);
+    expect(srcBySlug["usaha-2"].some((x:any)=>x.source_url.includes("page-1"))).toBe(false);
+
+    // rerun: must not swap/corrupt
+    const r2 = runImport();
+    expect(r2.status, r2.stderr + r2.stdout).toBe(0);
+    const out2 = JSON.parse(r2.stdout.trim() || "{}");
+    expect(out2.failed).toBe(0);
+    expect(out2.skipped_claimed).toBe(0);
+    const s2 = await snapshot();
+    expect(s2.bp).toEqual(s1.bp);
+    expect(s2.src).toEqual(s1.src);
+
+    // claimed profile must not be overwritten
+    await pool.query(`UPDATE business_profiles SET claim_status='claimed', claimed_at=now(), name='SHOULD NOT CHANGE' WHERE slug='usaha-1'`);
+    const r3 = runImport();
+    expect(r3.status, r3.stderr + r3.stdout).toBe(0);
+    const out3 = JSON.parse(r3.stdout.trim() || "{}");
+    expect(out3.skipped_claimed).toBe(1);
+    const after = await pool.query(`SELECT name, claim_status FROM business_profiles WHERE slug='usaha-1'`);
+    expect(after.rows[0].name).toBe('SHOULD NOT CHANGE');
+    expect(after.rows[0].claim_status).toBe('claimed');
+  });
 });
+

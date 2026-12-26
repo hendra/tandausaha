@@ -92,6 +92,7 @@ publicRoutes.get("/directory", async (c) => {
 
   const where: string[] = [
     "bp.is_published = true",
+    "bp.directory_hidden_at IS NULL",
     "w.suspended_at IS NULL",
     "w.deleted_at IS NULL",
   ];
@@ -114,6 +115,7 @@ publicRoutes.get("/directory", async (c) => {
   }
   params.push(limit, offset);
   const sql = `SELECT bp.name, bp.slug, bp.tagline, bp.description, bp.category, bp.location, bp.province, bp.regency, bp.logo_url, bp.cover_url, bp.verification_badge,
+                      bp.claim_status, bp.source_kind,
                       (SELECT COUNT(*)::int FROM catalog_items ci WHERE ci.workspace_id=bp.workspace_id AND ci.is_active=true) as "catalogCount",
                       COUNT(*) OVER()::int as "_total"
                FROM business_profiles bp
@@ -147,6 +149,8 @@ publicRoutes.get("/directory", async (c) => {
         logoUrl: r.logo_url,
         coverUrl: r.cover_url,
         verificationBadge: r.verification_badge,
+        claimStatus: r.claim_status ?? "claimed",
+        sourceKind: r.source_kind ?? "self_registered",
         catalogCount: r.catalogCount,
       })),
       page,
@@ -169,7 +173,7 @@ publicRoutes.get("/business/:slug", async (c) => {
        WHERE v.workspace_id = bp.workspace_id AND v.status IN ('approved','revoked','rejected','pending')
        ORDER BY v.created_at DESC LIMIT 1
      ) vr ON true
-     WHERE bp.slug=$1 AND bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
+     WHERE bp.slug=$1 AND bp.is_published=true AND bp.directory_hidden_at IS NULL AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
     [slug],
   );
   const row = res.rows[0] as any;
@@ -219,6 +223,11 @@ publicRoutes.get("/business/:slug", async (c) => {
       verificationBadge: row.verification_badge,
       verificationStatus: row.verification_status,
       verificationReviewedAt: row.verification_reviewed_at,
+      claimStatus: row.claim_status ?? "claimed",
+      sourceKind: row.source_kind ?? "self_registered",
+      claimedAt: row.claimed_at,
+      lastImportedAt: row.last_imported_at,
+      updatedAt: row.updated_at,
       catalog: items.rows.map((it: any) => ({
         id: it.id,
         name: it.name,
@@ -232,11 +241,11 @@ publicRoutes.get("/business/:slug", async (c) => {
 
 publicRoutes.get("/business/:slug/qr.svg", async (c) => {
   const slug = c.req.param("slug").toLowerCase();
-  const res = await query<{ slug: string }>(
-    `SELECT bp.slug
+  const res = await query<{ slug: string; logo_key: string | null; logo_url: string | null }>(
+    `SELECT bp.slug, bp.logo_key, bp.logo_url
      FROM business_profiles bp
      JOIN workspaces w ON w.id = bp.workspace_id
-     WHERE bp.slug=$1 AND bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
+     WHERE bp.slug=$1 AND bp.is_published=true AND bp.directory_hidden_at IS NULL AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
     [slug],
   );
   const row = res.rows[0];
@@ -271,7 +280,8 @@ publicRoutes.post(
         400,
       );
     const bp = await query<{ id: string }>(
-      `SELECT id FROM business_profiles WHERE slug=$1 AND is_published=true`,
+      `SELECT bp.id FROM business_profiles bp JOIN workspaces w ON w.id=bp.workspace_id
+       WHERE bp.slug=$1 AND bp.is_published=true AND bp.directory_hidden_at IS NULL AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
       [slug],
     );
     const profile = bp.rows[0];
@@ -279,9 +289,9 @@ publicRoutes.post(
       return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
     const d = parsed.data;
     await query(
-      `INSERT INTO business_reports (business_profile_id, reason, reporter_name, reporter_email, reporter_phone)
-     VALUES ($1,$2,$3,$4,$5)`,
-      [profile.id, d.reason, d.reporterName ?? "", d.reporterEmail ?? "", d.reporterPhone ?? ""],
+      `INSERT INTO business_reports (business_profile_id, reason, report_type, requested_change, reporter_name, reporter_email, reporter_phone)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [profile.id, d.reason, d.reportType ?? "inaccuracy", d.requestedChange ?? "", d.reporterName ?? "", d.reporterEmail ?? "", d.reporterPhone ?? ""],
     );
     return c.json({ ok: true, data: { received: true } });
   },
@@ -291,7 +301,7 @@ publicRoutes.get("/sitemap-businesses", async (c) => {
   const res = await query<{ slug: string; updated_at: string }>(
     `SELECT bp.slug, bp.updated_at FROM business_profiles bp
      JOIN workspaces w ON w.id=bp.workspace_id
-     WHERE bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL
+     WHERE bp.is_published=true AND bp.directory_hidden_at IS NULL AND w.suspended_at IS NULL AND w.deleted_at IS NULL
      ORDER BY bp.updated_at DESC LIMIT 5000`,
   );
   c.header("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1800");

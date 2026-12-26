@@ -8,14 +8,16 @@ export const adminRoutes = new Hono();
 adminRoutes.use("*", requireAuth, requirePlatformAdmin);
 
 adminRoutes.get("/stats", async (c) => {
-  const [users, workspaces, businesses, invoices, pendingVerifications, openReports] =
+  const [users, workspaces, businesses, invoices, pendingVerifications, openReports, pendingClaims, unclaimedProfiles] =
     await Promise.all([
       query(`SELECT COUNT(*)::int as c FROM users`),
       query(`SELECT COUNT(*)::int as c FROM workspaces WHERE deleted_at IS NULL`),
-      query(`SELECT COUNT(*)::int as c FROM business_profiles WHERE is_published=true`),
+      query(`SELECT COUNT(*)::int as c FROM business_profiles WHERE is_published=true AND directory_hidden_at IS NULL`),
       query(`SELECT COUNT(*)::int as c FROM invoices`),
       query(`SELECT COUNT(*)::int as c FROM verification_requests WHERE status='pending'`),
       query(`SELECT COUNT(*)::int as c FROM business_reports WHERE status IN ('open','reviewing')`),
+      query(`SELECT COUNT(*)::int as c FROM business_claim_requests WHERE status='pending'`),
+      query(`SELECT COUNT(*)::int as c FROM business_profiles WHERE claim_status='unclaimed' AND directory_hidden_at IS NULL`),
     ]);
   return c.json({
     ok: true,
@@ -26,6 +28,8 @@ adminRoutes.get("/stats", async (c) => {
       invoices: invoices.rows[0]?.c ?? 0,
       pendingVerifications: pendingVerifications.rows[0]?.c ?? 0,
       openReports: openReports.rows[0]?.c ?? 0,
+      pendingClaims: pendingClaims.rows[0]?.c ?? 0,
+      unclaimedProfiles: unclaimedProfiles.rows[0]?.c ?? 0,
     },
   });
 });
@@ -40,7 +44,9 @@ adminRoutes.get("/businesses", async (c) => {
   }
   const res = await query(
     `SELECT w.id as "workspaceId", w.name as "workspaceName", w.plan_id as "planId", w.suspended_at as "suspendedAt", w.suspended_reason as "suspendedReason",
-            bp.name, bp.slug, bp.is_published as "isPublished", bp.verification_badge as "verificationBadge", bp.category, bp.location
+            w.is_system as "isSystem",
+            bp.id as "profileId", bp.name, bp.slug, bp.is_published as "isPublished", bp.verification_badge as "verificationBadge", bp.category, bp.location,
+            bp.claim_status as "claimStatus", bp.source_kind as "sourceKind", bp.directory_hidden_at as "directoryHiddenAt"
      FROM workspaces w LEFT JOIN business_profiles bp ON bp.workspace_id=w.id
      ${where} ORDER BY w.created_at DESC LIMIT 200`,
     params,
@@ -205,6 +211,8 @@ adminRoutes.get("/reports", async (c) => {
       businessName: r.business_name,
       businessSlug: r.business_slug,
       reason: r.reason,
+      reportType: r.report_type ?? "inaccuracy",
+      requestedChange: r.requested_change ?? "",
       reporterName: r.reporter_name,
       reporterEmail: r.reporter_email,
       status: r.status,
@@ -232,6 +240,182 @@ adminRoutes.post("/reports/:id/resolve", async (c) => {
     entityId: id,
     metadata: { status, note },
   });
+  return c.json({ ok: true, data: { ok: true } });
+});
+
+adminRoutes.get("/claims", async (c) => {
+  const status = c.req.query("status");
+  const params: unknown[] = [];
+  let sql = `SELECT bcr.*, bp.name as business_name, bp.slug as business_slug, bp.claim_status as profile_claim_status,
+                    u.email as requester_account_email, ru.email as reviewed_by_email
+             FROM business_claim_requests bcr
+             JOIN business_profiles bp ON bp.id=bcr.business_profile_id
+             JOIN users u ON u.id=bcr.requester_user_id
+             LEFT JOIN users ru ON ru.id=bcr.reviewed_by`;
+  if (status) { params.push(status); sql += ` WHERE bcr.status=$1`; }
+  sql += ` ORDER BY bcr.created_at DESC LIMIT 200`;
+  const res = await query(sql, params);
+  return c.json({ ok: true, data: res.rows.map((r: any) => ({
+    id: r.id,
+    businessProfileId: r.business_profile_id,
+    workspaceId: r.workspace_id,
+    businessName: r.business_name,
+    businessSlug: r.business_slug,
+    profileClaimStatus: r.profile_claim_status,
+    requesterUserId: r.requester_user_id,
+    requesterAccountEmail: r.requester_account_email,
+    requesterName: r.requester_name,
+    requesterRole: r.requester_role,
+    requesterEmail: r.requester_email,
+    requesterPhone: r.requester_phone,
+    proofMethod: r.proof_method,
+    proofNote: r.proof_note,
+    websiteAdminProof: r.website_admin_proof,
+    status: r.status,
+    reviewNote: r.review_note,
+    reviewedBy: r.reviewed_by,
+    reviewedByEmail: r.reviewed_by_email,
+    reviewedAt: r.reviewed_at,
+    createdAt: r.created_at,
+  })) });
+});
+
+adminRoutes.post("/claims/:id/review", async (c) => {
+  const id = c.req.param("id");
+  const body = (await c.req.json().catch(() => ({}))) as any;
+  const action = String(body.action ?? "");
+  const note = String(body.note ?? "").slice(0, 1000);
+  if (!["approve", "reject", "revoke"].includes(action)) {
+    return c.json({ ok: false, error: { message: "Aksi tidak valid." } }, 400);
+  }
+  const status = action === "approve" ? "approved" : action === "reject" ? "rejected" : "cancelled";
+  const result = await withTransaction(async (tx) => {
+    const claimRes = await tx.query(`SELECT * FROM business_claim_requests WHERE id=$1 FOR UPDATE`, [id]);
+    const claim = claimRes.rows[0] as any;
+    if (!claim) return { error: "not_found" as const };
+    if (action === "revoke") {
+      if (claim.status !== "approved") return { error: "not_approved" as const, claim };
+    } else {
+      if (claim.status !== "pending") return { error: "not_pending" as const, claim };
+    }
+
+    const profileRes = await tx.query(`SELECT * FROM business_profiles WHERE id=$1 FOR UPDATE`, [claim.business_profile_id]);
+    const profile = profileRes.rows[0] as any;
+    if (!profile) return { error: "profile_not_found" as const };
+    if (action === "approve" && profile.claim_status !== "unclaimed") {
+      return { error: "profile_not_unclaimed" as const, profile };
+    }
+
+    if (action === "approve") {
+      // Imported unclaimed workspace must have no existing members; refuse to avoid
+      // granting/upgrading unintended access. This also keeps revoke safe.
+      const memberRes = await tx.query(
+        `SELECT user_id, role FROM workspace_memberships WHERE workspace_id=$1 FOR SHARE`,
+        [claim.workspace_id],
+      );
+      if (memberRes.rows.length > 0) {
+        return { error: "workspace_has_members" as const };
+      }
+
+      await tx.query(
+        `INSERT INTO workspace_memberships (workspace_id, user_id, role)
+         VALUES ($1,$2,'owner')`,
+        [claim.workspace_id, claim.requester_user_id],
+      );
+      await tx.query(
+        `UPDATE business_profiles
+         SET claim_status='claimed', claimed_at=now(), claimed_by_user_id=$1, updated_at=now()
+         WHERE id=$2`,
+        [claim.requester_user_id, claim.business_profile_id],
+      );
+      await tx.query(
+        `UPDATE workspaces SET is_system=false, system_kind=NULL, updated_at=now() WHERE id=$1`,
+        [claim.workspace_id],
+      );
+      // reject other pending claims for same profile
+      await tx.query(
+        `UPDATE business_claim_requests
+         SET status='rejected', review_note=CASE WHEN review_note='' THEN $2 ELSE review_note END, reviewed_by=$3, reviewed_at=now(), updated_at=now()
+         WHERE business_profile_id=$1 AND status='pending' AND id <> $4`,
+        [claim.business_profile_id, "Ditolak otomatis karena klaim lain telah disetujui.", c.get("user")!.id, id],
+      );
+    }
+
+    if (action === "revoke") {
+      // Remove only the membership granted to this claimant on this workspace.
+      // Guard: only revoke access that matches the approved claim's requester.
+      const profileClaimedBy = (profile as any).claimed_by_user_id;
+      if (profileClaimedBy && profileClaimedBy !== claim.requester_user_id) {
+        return { error: "claim_user_mismatch" as const };
+      }
+      await tx.query(
+        `DELETE FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2 AND role='owner'`,
+        [claim.workspace_id, claim.requester_user_id],
+      );
+      // Hide and mark unclaimed for manual review; do not auto-republish.
+      await tx.query(
+        `UPDATE business_profiles
+         SET claim_status='unclaimed', claimed_at=NULL, claimed_by_user_id=NULL,
+             directory_hidden_at=now(), directory_hidden_reason=$2, is_published=false, updated_at=now()
+         WHERE id=$1`,
+        [claim.business_profile_id, "Klaim dicabut oleh admin; profil disembunyikan untuk review manual."],
+      );
+      await tx.query(`UPDATE workspaces SET is_system=true, system_kind='imported_unclaimed_profile', updated_at=now() WHERE id=$1`, [claim.workspace_id]);
+    }
+
+    const updated = await tx.query(
+      `UPDATE business_claim_requests
+       SET status=$1, review_note=$2, reviewed_by=$3, reviewed_at=now(), updated_at=now(), approved_membership_role=$4
+       WHERE id=$5 RETURNING *`,
+      [status, note, c.get("user")!.id, action === "approve" ? "owner" : null, id],
+    );
+    return { claim: updated.rows[0], profile };
+  });
+
+  if ((result as any).error === "not_found") return c.json({ ok: false, error: { message: "Permintaan klaim tidak ditemukan." } }, 404);
+  if ((result as any).error === "not_pending") return c.json({ ok: false, error: { message: "Permintaan klaim sudah diproses." } }, 409);
+  if ((result as any).error === "not_approved") return c.json({ ok: false, error: { message: "Hanya klaim yang sudah disetujui yang dapat dicabut." } }, 409);
+  if ((result as any).error === "claim_user_mismatch") return c.json({ ok: false, error: { message: "Klaim ini tidak cocok dengan pemilik profil saat ini." } }, 409);
+  if ((result as any).error === "profile_not_unclaimed") return c.json({ ok: false, error: { message: "Profil sudah diklaim atau tidak lagi tersedia." } }, 409);
+  if ((result as any).error === "workspace_has_members") return c.json({ ok: false, error: { message: "Workspace profil ini sudah memiliki membership. Perlu penanganan manual agar tidak menimpa akses." } }, 409);
+  if ((result as any).error === "workspace_already_owned") return c.json({ ok: false, error: { message: "Workspace profil ini sudah memiliki owner lain. Perlu penanganan manual." } }, 409);
+  if ((result as any).error === "profile_not_found") return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
+
+  const claim = (result as any).claim as any;
+  await audit({
+    actorUserId: c.get("user")!.id,
+    workspaceId: claim.workspace_id,
+    action: `claim.${status}`,
+    entityType: "business_claim_request",
+    entityId: id,
+    metadata: { note, requesterUserId: claim.requester_user_id },
+  });
+  return c.json({ ok: true, data: { ok: true, status } });
+});
+
+adminRoutes.post("/profiles/:profileId/hide", async (c) => {
+  const profileId = c.req.param("profileId");
+  const body = (await c.req.json().catch(() => ({}))) as any;
+  const reason = String(body.reason ?? "Disembunyikan oleh admin").slice(0, 500);
+  const res = await query(
+    `UPDATE business_profiles SET directory_hidden_at=now(), directory_hidden_reason=$1, is_published=false, updated_at=now() WHERE id=$2 RETURNING id, workspace_id`,
+    [reason, profileId],
+  );
+  const row = res.rows[0] as any;
+  if (!row) return c.json({ ok: false, error: { message: "Profil tidak ditemukan." } }, 404);
+  await audit({ actorUserId: c.get("user")!.id, workspaceId: row.workspace_id, action: "admin.profile.hide", entityType: "business_profile", entityId: profileId, metadata: { reason } });
+  return c.json({ ok: true, data: { ok: true } });
+});
+
+adminRoutes.post("/profiles/:profileId/unhide", async (c) => {
+  const profileId = c.req.param("profileId");
+  const res = await query(
+    `UPDATE business_profiles SET directory_hidden_at=NULL, directory_hidden_reason='', is_published=true, updated_at=now() WHERE id=$1 RETURNING id, workspace_id`,
+    [profileId],
+  );
+  const row = res.rows[0] as any;
+  if (!row) return c.json({ ok: false, error: { message: "Profil tidak ditemukan." } }, 404);
+  await audit({ actorUserId: c.get("user")!.id, workspaceId: row.workspace_id, action: "admin.profile.unhide", entityType: "business_profile", entityId: profileId });
   return c.json({ ok: true, data: { ok: true } });
 });
 

@@ -189,7 +189,27 @@ export const verificationRequestSchema = z.object({
 
 export const reportSchema = z.object({
   reason: z.string().trim().min(10).max(2000),
+  reportType: z.enum(["inaccuracy", "correction", "removal", "other"]).optional().default("inaccuracy"),
+  requestedChange: z.string().trim().max(2000).optional().default(""),
   reporterName: z.string().trim().max(120).optional().default(""),
   reporterEmail: z.string().trim().email().optional().or(z.literal("")).default(""),
   reporterPhone: z.string().trim().max(30).optional().default(""),
+});
+
+export const claimRequestSchema = z.object({
+  requesterName: z.string().trim().min(2, "Nama pemohon minimal 2 karakter.").max(120),
+  requesterRole: z.string().trim().min(2, "Peran dalam usaha wajib diisi.").max(120),
+  requesterEmail: emailSchema.optional().or(z.literal("")).default(""),
+  requesterPhone: localPhoneSchema,
+  proofMethod: z.enum(["official_website_admin", "business_email_domain", "manual_review"]).default("manual_review"),
+  proofNote: z.string().trim().min(10, "Jelaskan hubungan Anda dengan usaha (minimal 10 karakter).").max(2000),
+  websiteAdminProof: z.string().trim().max(2000).optional().default(""),
+  declarationAccepted: z.literal(true, {
+    errorMap: () => ({ message: "Anda harus menyatakan bahwa Anda berwenang mewakili usaha ini." }),
+  }),
+});
+
+export const adminClaimReviewSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(1000).optional().default(""),
 });

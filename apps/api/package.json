@@ -14,6 +14,8 @@
     "db:migrate:down": "tsx --env-file=../../.env src/db/migrate.ts down",
     "db:seed": "tsx --env-file=../../.env src/db/seed.ts",
     "db:reset": "tsx --env-file=../../.env src/db/reset.ts",
+    "import:unclaimed:dry": "tsx --env-file=../../.env src/scripts/import-unclaimed-businesses.ts --dry-run",
+    "import:unclaimed": "tsx --env-file=../../.env src/scripts/import-unclaimed-businesses.ts --apply",
     "dev:worker": "wrangler dev --config wrangler.toml --local --port 3001",
     "build:worker": "wrangler deploy --dry-run --config wrangler.toml --outdir dist-worker"
   },

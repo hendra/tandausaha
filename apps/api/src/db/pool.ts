@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 import { config } from "../config.js";
+import { buildPgSslConfig } from "./ssl.js";
 
 const { Pool } = pg;
 
@@ -12,7 +13,7 @@ const requestPoolStore = new AsyncLocalStorage<{ pool: pg.Pool | null }>();
 function createPool(max = 10): pg.Pool {
   return new Pool({
     connectionString: config.databaseUrl,
-    ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+    ssl: buildPgSslConfig(),
     max,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { runner } from "node-pg-migrate";
 import { config } from "../config.js";
+import { buildPgSslConfig } from "./ssl.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -11,7 +12,7 @@ async function main() {
   const direction = (process.argv[2] as "up" | "down") || "up";
   const client = new pg.Client({
     connectionString: config.databaseUrl,
-    ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+    ssl: buildPgSslConfig(),
   });
   await client.connect();
   try {
