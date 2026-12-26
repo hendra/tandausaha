@@ -1,0 +1,80 @@
+---
+interface Props {
+  email: string;
+  prefix?: string;
+  class?: string;
+  style?: string;
+}
+
+const { email, prefix = '', class: className = '', style } = Astro.props;
+
+const encodeEmail = (val: string) => {
+  const rev = val.split('').reverse().join('');
+  const bytes = new TextEncoder().encode(rev);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+
+const maskEmail = (val: string) => {
+  const [local, domain] = val.split('@');
+  if (!local || !domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+};
+
+const token = encodeEmail(email);
+const masked = maskEmail(email);
+---
+<button
+  type="button"
+  class={className || 'tu-protected-email-link'}
+  style={style}
+  data-protected-email={token}
+  data-email-prefix={prefix}
+  aria-label={prefix ? `${prefix}${masked}` : `Kirim email ke ${masked}`}
+>
+  {prefix}{masked}
+</button>
+
+<style>
+  .tu-protected-email-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    display: inline;
+  }
+  .tu-protected-email-link:hover {
+    opacity: 0.85;
+  }
+</style>
+
+<script>
+  const decodeEmail = (token: string) => {
+    try {
+      const bin = atob(token);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      const rev = new TextDecoder().decode(bytes);
+      return rev.split('').reverse().join('');
+    } catch {
+      return '';
+    }
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-protected-email]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const token = btn.getAttribute('data-protected-email') || '';
+      const email = decodeEmail(token);
+      if (!email) return;
+      const prefix = btn.getAttribute('data-email-prefix') || '';
+      btn.textContent = `${prefix}${email}`;
+      window.location.href = `mailto:${email}`;
+    });
+  });
+</script>

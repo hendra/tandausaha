@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import Base from '../layouts/Base.astro';
+import ProtectedEmail from '../components/ProtectedEmail.astro';
 import Icon from '../components/Icon.astro';
 
 const sections = [
@@ -129,7 +130,7 @@ const sections = [
             <p>
               Kami dapat memperbarui Syarat &amp; Ketentuan ini sewaktu-waktu. Penggunaan layanan secara
               berkelanjutan setelah pembaruan dianggap sebagai persetujuan atas syarat terbaru. Pertanyaan
-              dapat dikirimkan ke <a href="mailto:halo@tandausaha.id">halo@tandausaha.id</a>.
+              dapat dikirimkan ke <ProtectedEmail email="halo@tandausaha.id" />.
             </p>
           </section>
         </div>
@@ -153,9 +154,12 @@ const sections = [
               <a class="btn btn-secondary btn-sm" style="width:100%" href="/kebijakan-privasi">
                 Baca Kebijakan Privasi
               </a>
-              <a class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" href="mailto:halo@tandausaha.id">
-                Hubungi: halo@tandausaha.id
-              </a>
+              <ProtectedEmail
+                email="halo@tandausaha.id"
+                prefix="Hubungi: "
+                class="btn btn-primary btn-sm"
+                style="width:100%;margin-top:8px"
+              />
             </div>
           </div>
         </aside>
