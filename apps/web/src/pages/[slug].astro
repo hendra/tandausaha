@@ -46,7 +46,15 @@ const maskPhone = (value: string) => {
 const safeExternalUrl = (value: unknown) => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
-  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 };
 const normalizeSocialUrl = (
   value: unknown,
@@ -95,6 +103,11 @@ const safeInstagramUrl = normalizeSocialUrl(business?.instagram, 'instagram');
 const safeTiktokUrl = normalizeSocialUrl(business?.tiktok, 'tiktok');
 const safeThreadsUrl = normalizeSocialUrl(business?.threads, 'threads');
 const isUnclaimed = business?.claimStatus === 'unclaimed';
+const isVerifiedBusiness =
+  !isUnclaimed &&
+  (business?.verificationBadge === 'documents_reviewed' || business?.verificationBadge === 'contact_verified');
+const websiteRel = isVerifiedBusiness ? 'noopener dofollow' : 'noopener ugc nofollow';
+const socialRel = isVerifiedBusiness ? 'noopener nofollow' : 'noopener ugc nofollow';
 const verificationLabel = isUnclaimed
   ? 'Belum diklaim'
   : business?.verificationBadge === 'documents_reviewed'
@@ -167,6 +180,8 @@ const socials = business
       .map((social) => ({ ...social, displayValue: formatSocialDisplay(social.value) }))
   : [];
 const publicUrl = business ? `${appBase}/${business.slug}` : '';
+const claimUrl = business ? `${dash}/klaim/${encodeURIComponent(business.slug)}` : '';
+const updatedDateLabel = business?.updatedAt ? new Date(business.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 const displayUrl = publicUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const qrSrc = business ? `${apiBase}/api/public/business/${encodeURIComponent(business.slug)}/qr.svg` : '';
 let qrSvg = '';
@@ -437,7 +452,7 @@ const jsonLd = business
                   </button>
                 )}
                 {safeWebsite && (
-                  <a class="btn btn-secondary" href={safeWebsite} target="_blank" rel="noopener noreferrer">
+                  <a class="btn btn-secondary" href={safeWebsite} target="_blank" rel={websiteRel}>
                     <Icon name="globe" size={17} />
                     Website
                   </a>
@@ -455,6 +470,25 @@ const jsonLd = business
               </div>
             </div>
           </header>
+
+          {isUnclaimed && (
+            <div class="card claim-banner" style="margin-top:16px;border:1px solid #f59e0b;background:#fffbeb">
+              <div style="display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">
+                <div style="max-width:760px">
+                  <p class="eyebrow" style="margin:0 0 6px;color:#92400e">Profil belum diklaim</p>
+                  <h2 style="margin:0 0 8px;font-size:20px">Apakah ini usaha Anda?</h2>
+                  <p class="muted" style="margin:0">
+                    Informasi ini dikumpulkan dari sumber publik dan belum diklaim oleh pemilik atau perwakilan usaha.
+                    TandaUsaha akan meninjau permohonan klaim sebelum memberikan akses kelola profil.
+                  </p>
+                  {updatedDateLabel && <p class="small muted" style="margin:10px 0 0">Pembaruan terakhir data publik: {updatedDateLabel}</p>}
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                  <a class="btn btn-primary" href={claimUrl}>Klaim bisnis ini</a>
+                </div>
+              </div>
+            </div>
+          )}
 
           <nav class="profile-toc" aria-label="Navigasi bagian profil">
             {tocItems.map((item) => (
@@ -647,7 +681,7 @@ const jsonLd = business
                           class="btn btn-secondary profile-map-btn"
                           href={mapsLink}
                           target="_blank"
-                          rel="noopener noreferrer"
+                          rel="noopener noreferrer nofollow"
                         >
                           <Icon name="map-pin" size={17} />
                           Buka di Google Maps
@@ -791,7 +825,7 @@ const jsonLd = business
                         <div class="contact-body">
                           <span class="contact-label">Website</span>
                           <div class="contact-value">
-                            <a class="contact-website" href={safeWebsite} target="_blank" rel="noopener noreferrer" title={safeWebsite}>
+                            <a class="contact-website" href={safeWebsite} target="_blank" rel={websiteRel} title={safeWebsite}>
                               <span>{formatSocialDisplay(safeWebsite)}</span>
                               <Icon name="external-link" size={14} />
                             </a>
@@ -821,7 +855,7 @@ const jsonLd = business
                             class="social-card social-card--link"
                             href={social.url}
                             target="_blank"
-                            rel="noopener noreferrer"
+                            rel={socialRel}
                           >
                             <span class="social-mark" aria-hidden="true">{social.mark}</span>
                             <span class="social-info">
@@ -944,9 +978,9 @@ const jsonLd = business
                   </button>
                 </div>
                 <div class="share-links" aria-label="Bagikan ke media sosial">
-                  <a class="share-chip" href={shareWaUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                  <a class="share-chip" href={shareFbUrl} target="_blank" rel="noopener noreferrer">Facebook</a>
-                  <a class="share-chip" href={shareXUrl} target="_blank" rel="noopener noreferrer">X</a>
+                  <a class="share-chip" href={shareWaUrl} target="_blank" rel="noopener noreferrer nofollow">WhatsApp</a>
+                  <a class="share-chip" href={shareFbUrl} target="_blank" rel="noopener noreferrer nofollow">Facebook</a>
+                  <a class="share-chip" href={shareXUrl} target="_blank" rel="noopener noreferrer nofollow">X</a>
                 </div>
               </section>
 
@@ -958,15 +992,27 @@ const jsonLd = business
                   <h2 class="section-title" id="transparansi-title">Transparansi</h2>
                 </div>
                 <p class="small">
-                  Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen
-                  tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan
-                  absolut, atau persetujuan pemerintah.
+                  {isUnclaimed
+                    ? 'Informasi ini dikumpulkan dari sumber publik dan belum diklaim oleh pemilik atau perwakilan usaha. TandaUsaha menampilkan data ini sebagai direktori awal dan akan meninjau klaim atau permintaan koreksi.'
+                    : 'Informasi pada halaman ini dinyatakan oleh pemilik usaha. TandaUsaha dapat meninjau dokumen tertentu jika pemilik mengajukan verifikasi, tetapi tidak memberikan jaminan legal, keamanan absolut, atau persetujuan pemerintah.'}
                 </p>
+                {isUnclaimed && (
+                  <p class="small muted" style="margin-top:8px">
+                    <a href={claimUrl} style="font-weight:700">Klaim bisnis ini</a> jika Anda pemilik/perwakilan berwenang.
+                  </p>
+                )}
                 <details class="report-details">
-                  <summary>Laporkan profil ini</summary>
-                  <p class="small">Sampaikan alasan yang jelas jika profil ini melanggar atau menyamar.</p>
+                  <summary>Laporkan / minta koreksi</summary>
+                  <p class="small">Laporkan informasi yang tidak akurat, minta koreksi, atau minta penghapusan profil.</p>
                   <form id="report-form" class="report-form">
-                    <label class="report-label" for="report-reason">Alasan laporan</label>
+                    <label class="report-label" for="report-type">Jenis permintaan</label>
+                    <select id="report-type" class="report-field" name="reportType">
+                      <option value="inaccuracy">Informasi tidak akurat</option>
+                      <option value="correction">Minta koreksi</option>
+                      <option value="removal">Minta penghapusan</option>
+                      <option value="other">Lainnya</option>
+                    </select>
+                    <label class="report-label" for="report-reason">Detail</label>
                     <textarea
                       id="report-reason"
                       class="report-field"
@@ -974,7 +1020,7 @@ const jsonLd = business
                       required
                       minlength="10"
                       maxlength="2000"
-                      placeholder="Jelaskan alasan laporan..."
+                      placeholder="Jelaskan detail laporan atau perubahan yang diminta..."
                     ></textarea>
                     <label class="report-label" for="report-email">Email Anda (opsional)</label>
                     <input
@@ -987,7 +1033,7 @@ const jsonLd = business
                       autocomplete="email"
                     />
                     <button class="btn btn-secondary report-submit" type="submit">
-                      Kirim laporan
+                      Kirim
                     </button>
                     <p id="report-msg" class="small muted report-msg" aria-live="polite"></p>
                   </form>
@@ -1024,7 +1070,7 @@ const jsonLd = business
                 Email
               </button>
             ) : safeWebsite ? (
-              <a class="btn btn-primary profile-mobile-primary" href={safeWebsite} target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-primary profile-mobile-primary" href={safeWebsite} target="_blank" rel={websiteRel}>
                 <Icon name="globe" size={17} />
                 Website
               </a>
@@ -1274,8 +1320,9 @@ const jsonLd = business
           e.preventDefault();
           const fd = new FormData(form);
           const reason = String(fd.get('reason') ?? '').trim();
+          const reportType = String(fd.get('reportType') ?? 'inaccuracy').trim();
           if (reason.length < 10) {
-            if (msg) msg.textContent = 'Alasan laporan minimal 10 karakter.';
+            if (msg) msg.textContent = 'Detail minimal 10 karakter.';
             return;
           }
           if (msg) msg.textContent = 'Mengirim...';
@@ -1284,13 +1331,13 @@ const jsonLd = business
             const res = await fetch(`${apiBase}/api/public/business/${encodeURIComponent(slug)}/report`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ reason, reporterEmail: String(fd.get('reporterEmail') ?? '').trim() }),
+              body: JSON.stringify({ reason, reportType, reporterEmail: String(fd.get('reporterEmail') ?? '').trim() }),
             });
             const json = await res.json();
-            if (msg) msg.textContent = json.ok ? 'Laporan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim laporan.');
+            if (msg) msg.textContent = json.ok ? 'Permintaan diterima. Terima kasih.' : (json.error?.message || 'Gagal mengirim.');
             if (json.ok) form.reset();
           } catch {
-            if (msg) msg.textContent = 'Gagal mengirim laporan.';
+            if (msg) msg.textContent = 'Gagal mengirim.';
           } finally {
             if (submitBtn) submitBtn.disabled = false;
           }
