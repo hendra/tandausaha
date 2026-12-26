@@ -9,6 +9,7 @@ import {
 import { api, PUBLIC_APP_URL } from "../api";
 import { requireSupabase } from "../lib/supabase";
 import { LogoMark } from "./LogoMark";
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from "./TurnstileWidget";
 import "../auth.css";
 
 function getError(err: unknown) {
@@ -36,6 +37,29 @@ function Logo({ light = false }: { light?: boolean }) {
         TandaUsaha
       </span>
     </span>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
   );
 }
 
@@ -67,7 +91,7 @@ function PasswordInput({
   id,
   value,
   onChange,
-  placeholder = "Minimal 8 karakter",
+  placeholder = "Masukkan kata sandi",
   autoComplete,
 }: {
   id: string;
@@ -177,9 +201,11 @@ export function AuthLoading() {
 export function AuthPage({
   mode,
   onAuthed,
+  nextPath,
 }: {
   mode: "login" | "register";
   onAuthed: () => Promise<void>;
+  nextPath?: string;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -188,8 +214,37 @@ export function AuthPage({
   const [error, setError] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
+
+  useEffect(() => {
+    setCaptchaToken("");
+    setError("");
+    setInfoMsg("");
+  }, [mode]);
 
   const previewSlug = slugify(workspaceName) || "nama-usaha-anda";
+
+  const signInWithGoogle = async () => {
+    setError("");
+    setInfoMsg("");
+    setOauthBusy(true);
+    try {
+      const sb = requireSupabase();
+      const target = nextPath && nextPath.startsWith("/") ? nextPath : "/";
+      const { error: err } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}${target}`,
+        },
+      });
+      if (err) throw err;
+    } catch (err) {
+      setError(getError(err));
+      setOauthBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,6 +270,11 @@ export function AuthPage({
       }
     }
 
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError("Selesaikan verifikasi keamanan terlebih dahulu.");
+      return;
+    }
+
     setBusy(true);
     try {
       const sb = requireSupabase();
@@ -225,6 +285,7 @@ export function AuthPage({
           options: {
             data: { name },
             emailRedirectTo: `${window.location.origin}/verifikasi-email`,
+            captchaToken: TURNSTILE_SITE_KEY ? captchaToken : undefined,
           },
         });
         if (err) throw err;
@@ -239,7 +300,13 @@ export function AuthPage({
           setInfoMsg("Pendaftaran berhasil. Cek email Anda untuk tautan verifikasi, lalu masuk.");
         }
       } else {
-        const { error: err } = await sb.auth.signInWithPassword({ email, password });
+        const { error: err } = await sb.auth.signInWithPassword({
+          email,
+          password,
+          options: {
+            captchaToken: TURNSTILE_SITE_KEY ? captchaToken : undefined,
+          },
+        });
         if (err) throw err;
         await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({}) });
         await onAuthed();
@@ -247,6 +314,10 @@ export function AuthPage({
     } catch (err) {
       setError(getError(err));
     } finally {
+      if (TURNSTILE_SITE_KEY) {
+        setCaptchaToken("");
+        setCaptchaResetKey((k) => k + 1);
+      }
       setBusy(false);
     }
   };
@@ -254,10 +325,10 @@ export function AuthPage({
   return (
     <AuthShell>
       <div className="tu-auth-tabs" role="tablist" aria-label="Pilih mode autentikasi">
-        <Link to="/masuk" className={`tu-auth-tab ${mode === "login" ? "tu-auth-tab--active" : ""}`}>
+        <Link to={nextPath ? `/masuk?next=${encodeURIComponent(nextPath)}` : "/masuk"} className={`tu-auth-tab ${mode === "login" ? "tu-auth-tab--active" : ""}`}>
           Masuk
         </Link>
-        <Link to="/daftar" className={`tu-auth-tab ${mode === "register" ? "tu-auth-tab--active" : ""}`}>
+        <Link to={nextPath ? `/daftar?next=${encodeURIComponent(nextPath)}` : "/daftar"} className={`tu-auth-tab ${mode === "register" ? "tu-auth-tab--active" : ""}`}>
           Daftar gratis
         </Link>
       </div>
@@ -274,48 +345,69 @@ export function AuthPage({
       {error && <div className="tu-auth-alert tu-auth-alert--error">{error}</div>}
       {infoMsg && <div className="tu-auth-alert tu-auth-alert--success">{infoMsg}</div>}
 
+      <button
+        type="button"
+        className="tu-auth-google-btn"
+        disabled={busy || oauthBusy}
+        onClick={signInWithGoogle}
+      >
+        <GoogleIcon />
+        <span>
+          {oauthBusy
+            ? "Mengarahkan ke Google..."
+            : mode === "login"
+              ? "Masuk dengan Google"
+              : "Daftar dengan Google"}
+        </span>
+      </button>
+
+      <div className="tu-auth-divider" aria-hidden="true">
+        <span>atau dengan email</span>
+      </div>
+
       <form onSubmit={submit}>
         {mode === "register" && (
           <div className="tu-auth-field">
-            <label htmlFor="auth-name" className="tu-auth-label" style={{ marginBottom: "0.375rem" }}>
-              Nama lengkap
-            </label>
-            <input
-              id="auth-name"
-              className="tu-auth-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="mis. Budi Santoso"
-              autoComplete="name"
-              minLength={2}
-              maxLength={100}
-              required
-            />
-          </div>
-        )}
-
-        {mode === "register" && (
-          <div className="tu-auth-field">
-            <label htmlFor="auth-workspace" className="tu-auth-label" style={{ marginBottom: "0.375rem" }}>
-              Nama usaha / workspace
-            </label>
-            <input
-              id="auth-workspace"
-              className="tu-auth-input"
-              value={workspaceName}
-              onChange={(e) => setWorkspaceName(e.target.value)}
-              placeholder="mis. Kopi Nusantara"
-              minLength={2}
-              maxLength={100}
-            />
+            <div className="tu-auth-row-2">
+              <div>
+                <label htmlFor="auth-name" className="tu-auth-label">
+                  Nama lengkap
+                </label>
+                <input
+                  id="auth-name"
+                  className="tu-auth-input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="cth. Budi Santoso"
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={100}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="auth-workspace" className="tu-auth-label">
+                  Nama usaha <span className="tu-auth-opt">(opsional)</span>
+                </label>
+                <input
+                  id="auth-workspace"
+                  className="tu-auth-input"
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  placeholder="cth. Kopi Nusantara"
+                  minLength={2}
+                  maxLength={100}
+                />
+              </div>
+            </div>
             <div className="tu-auth-hint">
-              Tautan pratinjau: <span className="tu-auth-slug-hint">tandausaha.id/{previewSlug}</span> (bisa diubah nanti)
+              Pratinjau tautan: <span className="tu-auth-slug-hint">tandausaha.id/{previewSlug}</span>
             </div>
           </div>
         )}
 
         <div className="tu-auth-field">
-          <label htmlFor="auth-email" className="tu-auth-label" style={{ marginBottom: "0.375rem" }}>
+          <label htmlFor="auth-email" className="tu-auth-label">
             Email
           </label>
           <input
@@ -351,7 +443,13 @@ export function AuthPage({
           {mode === "register" && <div className="tu-auth-hint">Minimal 8 karakter.</div>}
         </div>
 
-        <button className="tu-auth-submit" disabled={busy} type="submit">
+        <TurnstileWidget
+          action={mode === "login" ? "login" : "signup"}
+          resetKey={captchaResetKey}
+          onToken={setCaptchaToken}
+        />
+
+        <button className="tu-auth-submit" disabled={busy || oauthBusy} type="submit">
           {busy ? "Memproses..." : mode === "login" ? "Masuk ke dashboard" : "Buat akun gratis"}
         </button>
       </form>
@@ -376,6 +474,8 @@ export function ForgotPasswordPage() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -386,17 +486,26 @@ export function ForgotPasswordPage() {
       setError(check.error.issues[0]?.message ?? "Format email tidak valid.");
       return;
     }
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError("Selesaikan verifikasi keamanan terlebih dahulu.");
+      return;
+    }
     setBusy(true);
     try {
       const sb = requireSupabase();
       const { error: err } = await sb.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken: TURNSTILE_SITE_KEY ? captchaToken : undefined,
       });
       if (err) throw err;
       setMsg("Jika email terdaftar, tautan untuk mengatur ulang kata sandi telah dikirim ke kotak masuk Anda.");
     } catch (err) {
       setError(getError(err));
     } finally {
+      if (TURNSTILE_SITE_KEY) {
+        setCaptchaToken("");
+        setCaptchaResetKey((k) => k + 1);
+      }
       setBusy(false);
     }
   };
@@ -431,6 +540,11 @@ export function ForgotPasswordPage() {
             required
           />
         </div>
+        <TurnstileWidget
+          action="forgot_password"
+          resetKey={captchaResetKey}
+          onToken={setCaptchaToken}
+        />
         <button className="tu-auth-submit" disabled={busy} type="submit">
           {busy ? "Mengirim tautan..." : "Kirim tautan reset"}
         </button>
