@@ -291,6 +291,38 @@ businessRoutes.get("/geocode", requireWorkspaceMember(), async (c) => {
   return c.json({ ok: true, data: { lat: null, lon: null, displayName: q, googleMapsUrl: fallbackUrl } });
 });
 
+businessRoutes.get("/reverse-geocode", requireWorkspaceMember(), async (c) => {
+  const lat = Number(c.req.query("lat"));
+  const lon = Number(c.req.query("lon"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return c.json({ ok: false, error: { message: "Koordinat tidak valid." } }, 400);
+  }
+  const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lon}`;
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": "TandaUsaha/1.0 (https://tandausaha.id)" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      return c.json({ ok: true, data: { lat, lon, displayName: "", address: {}, googleMapsUrl } });
+    }
+    const item = (await res.json()) as { display_name?: string; address?: Record<string, string> };
+    return c.json({
+      ok: true,
+      data: {
+        lat,
+        lon,
+        displayName: item.display_name ?? "",
+        address: item.address ?? {},
+        googleMapsUrl,
+      },
+    });
+  } catch {
+    return c.json({ ok: true, data: { lat, lon, displayName: "", address: {}, googleMapsUrl } });
+  }
+});
+
 function mapProfile(row: any) {
   if (!row) return null;
   return {

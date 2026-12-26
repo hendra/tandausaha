@@ -661,6 +661,20 @@ function BusinessPage({ ws }: { ws: Workspace }) {
   const [qr, setQr] = useState<{ url: string; qrDataUrl: string } | null>(null);
   const set = (k: string, v: any) => setData((d: any) => ({ ...d, [k]: v }));
 
+  const socialDefaultsFromSlug = (slug: string) => {
+    const s = (slug || "").trim().toLowerCase();
+    if (!s) {
+      return { instagram: "", facebook: "", tiktok: "", linkedin: "", threads: "" };
+    }
+    return {
+      instagram: `@${s}`,
+      facebook: `https://facebook.com/${s}`,
+      tiktok: `@${s}`,
+      linkedin: `https://linkedin.com/company/${s}`,
+      threads: `@${s}`,
+    };
+  };
+
   type RegionItem = { code: string; name: string };
   const [provinces, setProvinces] = useState<RegionItem[]>([]);
   const [regencies, setRegencies] = useState<RegionItem[]>([]);
@@ -778,6 +792,55 @@ function BusinessPage({ ws }: { ws: Workspace }) {
       );
     } catch {
       setGeocodeStatus("");
+    } finally {
+      setGeocodeBusy(false);
+    }
+  };
+
+  const detectBrowserLocation = async () => {
+    if (!("geolocation" in navigator)) {
+      setGeocodeStatus("Browser tidak mendukung deteksi lokasi.");
+      return;
+    }
+    setGeocodeBusy(true);
+    setGeocodeStatus("Mendeteksi lokasi browser...");
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 60000,
+        });
+      });
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const res = await api<{
+        lat: number;
+        lon: number;
+        displayName: string;
+        address?: Record<string, string>;
+        googleMapsUrl: string;
+      }>(
+        `/api/workspaces/${ws.workspaceId}/business/reverse-geocode?lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`,
+      );
+      setData((d: any) => {
+        if (!d) return d;
+        const next = { ...d, googleMapsUrl: res.googleMapsUrl };
+        if (!String(d.address || "").trim() && res.displayName) {
+          next.address = res.displayName;
+        }
+        return next;
+      });
+      setMapsManual(true);
+      setGeocodeStatus(
+        res.displayName
+          ? `Lokasi terdeteksi (${lat.toFixed(5)}, ${lon.toFixed(5)})`
+          : `Koordinat terdeteksi (${lat.toFixed(5)}, ${lon.toFixed(5)})`,
+      );
+    } catch (err: any) {
+      const code = err?.code;
+      if (code === 1) setGeocodeStatus("Izin lokasi ditolak. Izinkan akses lokasi di browser.");
+      else setGeocodeStatus("Gagal mendeteksi lokasi. Coba isi alamat manual.");
     } finally {
       setGeocodeBusy(false);
     }
@@ -1270,7 +1333,24 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                   <input
                     className="mono"
                     value={data.slug || ""}
-                    onChange={(e) => set("slug", e.target.value)}
+                    onChange={(e) => {
+                      const nextSlug = e.target.value;
+                      setData((d: any) => {
+                        if (!d) return d;
+                        const prev = (d.slug || "").trim().toLowerCase();
+                        const next = nextSlug.trim().toLowerCase();
+                        const prevDefs = socialDefaultsFromSlug(prev);
+                        const nextDefs = socialDefaultsFromSlug(next);
+                        const patch: any = { ...d, slug: nextSlug };
+                        (["instagram", "facebook", "tiktok", "linkedin", "threads"] as const).forEach((k) => {
+                          const cur = String(d[k] || "").trim();
+                          if (!cur || (prev && cur === prevDefs[k])) {
+                            patch[k] = nextDefs[k] || "";
+                          }
+                        });
+                        return patch;
+                      });
+                    }}
                     placeholder="nama-usaha-anda"
                     minLength={3}
                     maxLength={63}
@@ -1448,12 +1528,12 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                 </Field>
                 <Field
                   label="Link Google Maps"
-                  hint={geocodeStatus || "Terisi otomatis dari alamat, atau tempel tautan Google Maps Anda."}
+                  hint={geocodeStatus || "Terisi otomatis dari alamat, atau gunakan deteksi lokasi browser."}
                 >
-                  <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
+                  <div className="row" style={{ gap: 8, alignItems: "stretch", flexWrap: "wrap" }}>
                     <input
                       type="url"
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 220 }}
                       value={data.googleMapsUrl || ""}
                       onChange={(e) => {
                         setMapsManual(true);
@@ -1464,6 +1544,16 @@ function BusinessPage({ ws }: { ws: Workspace }) {
                       pattern="https?://.+"
                       title="Link Google Maps harus diawali http:// atau https://"
                     />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={geocodeBusy}
+                      onClick={() => {
+                        void detectBrowserLocation();
+                      }}
+                    >
+                      {geocodeBusy ? "Mendeteksi..." : "Deteksi lokasi"}
+                    </button>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -3536,12 +3626,12 @@ function BillingPage({ ws }: { ws: Workspace; reloadMe: () => Promise<void> }) {
               </div>
               <p className="small muted">{p.description}</p>
               <ul className="small" style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7 }}>
-                <li>{p.limits.maxWorkspaces ?? 3} workspace</li>
-                <li>{p.limits.maxMembers} anggota untuk seluruh workspace</li>
-                <li>{p.limits.maxCatalogItems} item katalog per workspace</li>
-                <li>{p.limits.maxInvoicesPerMonth} invoice/bulan</li>
+                <li>{p.limits.maxWorkspaces >= 999999 ? "Tanpa batas" : (p.limits.maxWorkspaces ?? 3)} workspace</li>
+                <li>{p.limits.maxMembers >= 999999 ? "Tanpa batas" : p.limits.maxMembers} anggota untuk seluruh workspace</li>
+                <li>{p.limits.maxCatalogItems >= 999999 ? "Tanpa batas" : p.limits.maxCatalogItems} item katalog per workspace</li>
+                <li>{p.limits.maxInvoicesPerMonth >= 999999 ? "Tanpa batas" : p.limits.maxInvoicesPerMonth} invoice/bulan</li>
                 {WHATSAPP_FEATURE_ENABLED && (
-                  <li>{p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
+                  <li>{p.limits.maxWhatsappMessagesPerMonth >= 999999 ? "Tanpa batas" : p.limits.maxWhatsappMessagesPerMonth} pesan WhatsApp keluar/bulan</li>
                 )}
                 <li>PDF invoice: {p.limits.invoicePdf ? "Ya" : "Tidak"}</li>
               </ul>
