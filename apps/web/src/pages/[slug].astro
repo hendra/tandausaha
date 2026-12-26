@@ -18,6 +18,8 @@ try {
 } catch { notFound = true; }
 if (notFound || !business) {
   Astro.response.status = 404;
+  // Prevent edge/browser negative caching so a newly published profile appears immediately.
+  Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 } else {
   Astro.response.headers.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
 }

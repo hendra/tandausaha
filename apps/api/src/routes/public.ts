@@ -173,7 +173,10 @@ publicRoutes.get("/business/:slug", async (c) => {
     [slug],
   );
   const row = res.rows[0] as any;
-  if (!row) return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
+  if (!row) {
+    c.header("Cache-Control", "no-store, no-cache, must-revalidate");
+    return c.json({ ok: false, error: { message: "Profil bisnis tidak ditemukan." } }, 404);
+  }
 
   const items = await query(
     `SELECT id, name, description, price_minor, image_url FROM catalog_items
