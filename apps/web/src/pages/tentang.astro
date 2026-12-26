@@ -1,0 +1,82 @@
+---
+export const prerender = true;
+import Base from '../layouts/Base.astro';
+import { PUBLIC_DASHBOARD_URL } from '../lib/env';
+const dash = PUBLIC_DASHBOARD_URL;
+---
+<Base
+  title="Tentang TandaUsaha - Identitas Digital UMKM Indonesia"
+  description="Kenali TandaUsaha: latar belakang, cerita, dan tujuan aplikasi identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia."
+>
+  <section class="section">
+    <div class="container" style="max-width: 920px;">
+      <p class="eyebrow">Tentang</p>
+      <h1 style="font-size:44px; line-height:1.1;">Tentang TandaUsaha</h1>
+      <p class="lead" style="max-width: 760px;">
+        TandaUsaha adalah platform identitas digital untuk membantu UMKM, freelancer, dan bisnis lokal Indonesia tampil profesional, mudah ditemukan, dan mudah dihubungi.
+      </p>
+
+      <div class="card card-pad" style="margin-top: 28px;">
+        <h2 style="margin:0 0 10px; font-size:24px;">Apa itu TandaUsaha</h2>
+        <p class="muted" style="margin:0; line-height:1.8;">
+          TandaUsaha membantu pelaku usaha memiliki satu tautan bisnis yang rapi, misalnya <span class="mono">tandausaha.id/nama-usaha</span>.
+          Di dalamnya, pelanggan bisa melihat profil usaha, katalog produk atau layanan, jam operasional, lokasi, kontak, media sosial, dan QR code.
+          Untuk kebutuhan operasional, TandaUsaha juga menyediakan fitur invoice digital agar penagihan lebih sederhana.
+        </p>
+      </div>
+
+      <div class="grid grid-2" style="margin-top: 20px;">
+        <div class="card card-pad">
+          <h2 style="margin:0 0 10px; font-size:22px;">Latar belakang</h2>
+          <p class="muted" style="margin:0; line-height:1.8;">
+            Banyak UMKM dan bisnis lokal sudah melayani pelanggan dengan baik, tetapi informasi usahanya masih tersebar: nomor WhatsApp di chat lama, daftar harga dalam screenshot, lokasi hanya lewat pesan, dan jam buka yang tidak jelas.
+            Saat calon pelanggan mencari atau ingin memastikan, informasi yang dibutuhkan sering tidak tersedia dalam satu tempat.
+          </p>
+        </div>
+        <div class="card card-pad">
+          <h2 style="margin:0 0 10px; font-size:22px;">Cerita TandaUsaha</h2>
+          <p class="muted" style="margin:0; line-height:1.8;">
+            TandaUsaha dibuat untuk menjawab kebutuhan sederhana itu: satu halaman bisnis yang mudah dibuat, mudah dibagikan, dan cukup lengkap untuk membangun kepercayaan.
+            Kami ingin pelaku usaha bisa mulai hadir secara digital tanpa harus membangun website sendiri dari nol, membeli domain, atau mengurus setup teknis yang rumit.
+          </p>
+        </div>
+      </div>
+
+      <div class="card card-pad" style="margin-top: 20px;">
+        <h2 style="margin:0 0 10px; font-size:24px;">Tujuan kami</h2>
+        <ul class="list-clean">
+          <li>Membantu UMKM dan bisnis lokal Indonesia punya identitas digital yang jelas dan kredibel.</li>
+          <li>Mempermudah pelanggan menemukan informasi usaha, katalog, dan kontak dalam satu tautan.</li>
+          <li>Menyediakan alat operasional sederhana seperti invoice digital dan QR code.</li>
+          <li>Menjaga pengalaman yang ringan, praktis, dan bisa dipakai dari perangkat mobile.</li>
+        </ul>
+      </div>
+
+      <div class="card card-pad" style="margin-top: 20px;">
+        <h2 style="margin:0 0 10px; font-size:24px;">Prinsip produk</h2>
+        <div class="grid grid-3" style="margin-top: 14px;">
+          <div>
+            <h3 style="margin:0 0 6px; font-size:17px;">Sederhana</h3>
+            <p class="muted small" style="margin:0; line-height:1.75;">Fitur dibuat untuk kebutuhan nyata usaha, bukan alur yang rumit.</p>
+          </div>
+          <div>
+            <h3 style="margin:0 0 6px; font-size:17px;">Terpercaya</h3>
+            <p class="muted small" style="margin:0; line-height:1.75;">Informasi usaha ditampilkan rapi agar pelanggan lebih yakin saat menghubungi.</p>
+          </div>
+          <div>
+            <h3 style="margin:0 0 6px; font-size:17px;">Milik pelaku usaha</h3>
+            <p class="muted small" style="margin:0; line-height:1.75;">Anda mengelola data profil, katalog, dan kebutuhan bisnis Anda sendiri.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-pad" style="margin-top: 20px; display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0 0 6px; font-size:22px;">Dibuat untuk usaha Indonesia</h2>
+          <p class="muted" style="margin:0;">TandaUsaha dikembangkan oleh <a href="https://inasoft.id" target="_blank" rel="noopener noreferrer">Inasoft</a> untuk membantu bisnis tampil online dengan cara yang lebih mudah.</p>
+        </div>
+        <a class="btn btn-primary" href={`${dash}/daftar`}>Coba gratis</a>
+      </div>
+    </div>
+  </section>
+</Base>

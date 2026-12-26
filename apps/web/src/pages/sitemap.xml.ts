@@ -5,7 +5,7 @@ import { BLOG_POSTS } from "../data/blog";
 
 export const GET: APIRoute = async () => {
   const site = PUBLIC_APP_URL;
-  const staticPaths = ["/", "/direktori", "/blog", "/harga", "/kebijakan-privasi", "/syarat-dan-ketentuan"];
+  const staticPaths = ["/", "/direktori", "/blog", "/panduan", "/tentang", "/harga", "/kebijakan-privasi", "/syarat-dan-ketentuan"];
   let businesses: { slug: string; updatedAt: string }[] = [];
   try {
     const res = await fetchApi("/api/public/sitemap-businesses");

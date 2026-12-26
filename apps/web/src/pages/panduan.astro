@@ -1,0 +1,91 @@
+---
+export const prerender = true;
+import Base from '../layouts/Base.astro';
+import { PUBLIC_DASHBOARD_URL } from '../lib/env';
+const dash = PUBLIC_DASHBOARD_URL;
+
+const steps = [
+  {
+    title: 'Buat akun',
+    body: 'Daftar dengan email atau akun Google di dashboard TandaUsaha. Setelah masuk, Anda bisa langsung membuat workspace untuk usaha Anda.',
+    cta: { label: 'Daftar gratis', href: `${dash}/daftar` },
+  },
+  {
+    title: 'Lengkapi profil bisnis',
+    body: 'Isi nama usaha, kategori, deskripsi, alamat, jam operasional, dan kontak. Tambahkan logo, cover, serta foto galeri agar halaman usaha terlihat profesional.',
+    cta: null,
+  },
+  {
+    title: 'Atur tautan dan media sosial',
+    body: 'Gunakan slug URL yang mudah diingat (contoh: tandausaha.id/nama-usaha). Isi tautan WhatsApp, Instagram, Facebook, TikTok, LinkedIn, dan Threads agar pelanggan mudah menghubungi Anda.',
+    cta: null,
+  },
+  {
+    title: 'Tambahkan katalog produk atau layanan',
+    body: 'Masukkan nama item, harga, deskripsi, dan foto. Katalog membantu pelanggan memahami penawaran Anda sebelum menghubungi.',
+    cta: null,
+  },
+  {
+    title: 'Bagikan halaman publik',
+    body: 'Setelah profil dipublikasikan, bagikan tautan profil dan QR code ke WhatsApp, media sosial, kartu nama, kemasan, atau etalase toko.',
+    cta: null,
+  },
+  {
+    title: 'Buat dan kirim invoice digital',
+    body: 'Buat invoice PDF untuk pelanggan, catat status pembayaran, dan kirim tautannya dengan rapi. Cocok untuk UMKM dan freelancer yang butuh penagihan sederhana.',
+    cta: null,
+  },
+];
+---
+<Base
+  title="Panduan Penggunaan - TandaUsaha"
+  description="Panduan langkah demi langkah menggunakan TandaUsaha: daftar akun, lengkapi profil bisnis, tambah katalog, bagikan QR code, dan buat invoice digital."
+>
+  <section class="section">
+    <div class="container" style="max-width: 920px;">
+      <p class="eyebrow">Panduan</p>
+      <h1 style="font-size:44px; line-height:1.1;">Panduan penggunaan TandaUsaha</h1>
+      <p class="lead" style="max-width: 720px;">
+        Ikuti langkah-langkah berikut untuk membuat profil bisnis online, membagikan katalog, dan mengelola invoice digital.
+      </p>
+
+      <div class="stack" style="margin-top: 28px;">
+        {steps.map((step, index) => (
+          <article class="card card-pad" style="display:flex; gap:18px; align-items:flex-start;">
+            <div style="width:40px;height:40px;border-radius:12px;background:rgba(79,70,229,.1);color:var(--brand);display:grid;place-items:center;font-weight:800;flex-shrink:0;">
+              {index + 1}
+            </div>
+            <div style="min-width:0;">
+              <h2 style="margin:0 0 8px; font-size:22px; line-height:1.25;">{step.title}</h2>
+              <p class="muted" style="margin:0; line-height:1.75;">{step.body}</p>
+              {step.cta && (
+                <p style="margin:14px 0 0;">
+                  <a class="btn btn-primary btn-sm" href={step.cta.href}>{step.cta.label}</a>
+                </p>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class="card card-pad" style="margin-top: 28px;">
+        <h2 style="margin:0 0 10px; font-size:24px;">Tips cepat</h2>
+        <ul class="list-clean">
+          <li>Gunakan nama usaha dan deskripsi yang jelas agar mudah ditemukan pelanggan.</li>
+          <li>Isi jam operasional dan lokasi agar pelanggan tahu kapan dan ke mana harus datang.</li>
+          <li>Gunakan foto produk/jasa yang terang dan jelas.</li>
+          <li>Bagikan QR code di kemasan, kasir, atau kartu nama untuk mempercepat akses ke profil Anda.</li>
+          <li>Perbarui katalog dan harga secara berkala agar informasi tetap akurat.</li>
+        </ul>
+      </div>
+
+      <div class="card card-pad" style="margin-top: 20px; display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0 0 6px; font-size:22px;">Siap mulai?</h2>
+          <p class="muted" style="margin:0;">Buat profil bisnis TandaUsaha Anda dan bagikan dalam hitungan menit.</p>
+        </div>
+        <a class="btn btn-primary" href={`${dash}/daftar`}>Buat profil gratis</a>
+      </div>
+    </div>
+  </section>
+</Base>

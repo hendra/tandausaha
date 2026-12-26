@@ -106,6 +106,33 @@ const AUDIENCE: { img: string; alt: string; icon: IconName; title: string; body:
   },
 ];
 
+const REVIEWS = [
+  {
+    name: 'Inasoft Technology Indonesia',
+    slug: 'inasoft-technology-indonesia',
+    category: 'Teknologi & Digital',
+    location: 'Kota Cimahi, Jawa Barat',
+    logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/44218527-f376-4830-b355-1cd17886992e/logo/1798271061317-76ef15a1f88dc470.webp',
+    quote: 'Halaman TandaUsaha membantu kami menampilkan profil bisnis dan kontak dengan rapi. Satu tautan praktis untuk dibagikan ke klien.',
+  },
+  {
+    name: 'Jadwaloka',
+    slug: 'jadwaloka',
+    category: 'Teknologi & Digital',
+    location: 'Kota Cimahi, Jawa Barat',
+    logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/d3ea83bb-9e5d-4ac0-9602-e256ccd33bfe/logo/1798269487699-8c08647604dff06d.webp',
+    quote: 'Profil bisnis TandaUsaha memudahkan calon pengguna menemukan info Jadwaloka dan langsung menghubungi kami lewat satu halaman.',
+  },
+  {
+    name: 'ServisAC',
+    slug: 'servisac',
+    category: 'Teknologi & Digital',
+    location: 'Kota Cimahi, Jawa Barat',
+    logoUrl: 'https://tandausaha-api.nicholash3ndra.workers.dev/api/public/media/workspaces/33334c9b-67c8-403d-81c6-bc25441cccf0/logo/1798233259179-58573f2e360ce8dc.webp',
+    quote: 'Dengan TandaUsaha, info ServisAC dan layanan kami jadi lebih mudah dipercaya dan dibagikan ke pelanggan.',
+  },
+];
+
 const FAQS = [
   {
     q: 'Apa itu TandaUsaha?',
@@ -684,6 +711,42 @@ const orgSchema = {
           </section>
         )}
 
+        <!-- Review pengguna -->
+        <section id="review" class="tu-wrap tu-section">
+          <div class="tu-blog-head">
+            <div>
+              <p class="tu-eyebrow">Dipakai oleh bisnis lokal</p>
+              <h2 class="tu-h2" style="margin-top:0.5rem">Dipercaya pelaku usaha Indonesia</h2>
+              <p class="tu-sub" style="max-width:36rem">
+                Beberapa bisnis yang sudah menggunakan TandaUsaha untuk menampilkan profil usaha mereka.
+              </p>
+            </div>
+          </div>
+          <div class="tu-cards-3">
+            {REVIEWS.map((r) => (
+              <article class="tu-review-card">
+                <div class="tu-review-stars" aria-label="Rating 5 dari 5" aria-hidden="false">
+                  <span aria-hidden="true">★★★★★</span>
+                </div>
+                <p class="tu-review-quote">"{r.quote}"</p>
+                <div class="tu-review-author">
+                  {r.logoUrl ? (
+                    <img src={r.logoUrl} alt={`Logo ${r.name}`} class="tu-review-avatar" width="44" height="44" loading="lazy" decoding="async" />
+                  ) : (
+                    <div class="tu-review-avatar tu-review-avatar--fallback" aria-hidden="true">
+                      {r.name.trim()[0]}
+                    </div>
+                  )}
+                  <div class="tu-review-meta">
+                    <a href={`/${r.slug}`} class="tu-review-name">{r.name}</a>
+                    <p class="tu-review-sub">{r.category} · {r.location}</p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <!-- FAQ -->
         <section id="faq" class="tu-wrap tu-section">
           <div class="tu-faq-grid">
@@ -798,14 +861,16 @@ const orgSchema = {
             <h3>Produk</h3>
             <ul>
               <li><a href="/direktori">Direktori usaha</a></li>
-              <li><a href="/blog">Blog &amp; panduan</a></li>
+              <li><a href="/panduan">Panduan penggunaan</a></li>
+              <li><a href="/blog">Blog</a></li>
               <li><a href="#fitur">Fitur</a></li>
               <li><a href={`${dash}/masuk`}>Masuk</a></li>
             </ul>
           </nav>
-          <nav aria-label="Legal" class="tu-footer-col">
-            <h3>Legal</h3>
+          <nav aria-label="Perusahaan" class="tu-footer-col">
+            <h3>Perusahaan</h3>
             <ul>
+              <li><a href="/tentang">Tentang TandaUsaha</a></li>
               <li><a href="/kebijakan-privasi">Kebijakan privasi</a></li>
               <li><a href="/syarat-dan-ketentuan">Syarat &amp; ketentuan</a></li>
             </ul>
@@ -995,6 +1060,70 @@ const orgSchema = {
         color: var(--deep);
       }
       .tu-blog-date {
+        color: var(--muted);
+      }
+      .tu-review-card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .tu-review-stars {
+        color: #f59e0b;
+        font-size: 1rem;
+        letter-spacing: 0.1em;
+        line-height: 1;
+      }
+      .tu-review-quote {
+        margin: 0;
+        font-size: 0.95rem;
+        line-height: 1.7;
+        color: var(--ink);
+        flex: 1;
+      }
+      .tu-review-author {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+      }
+      .tu-review-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 1px solid var(--line);
+        background: #fff;
+        flex-shrink: 0;
+      }
+      .tu-review-avatar--fallback {
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        color: var(--deep);
+        background: #f4f7fb;
+      }
+      .tu-review-meta {
+        min-width: 0;
+      }
+      .tu-review-name {
+        display: inline-block;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--deep);
+        text-decoration: none;
+      }
+      .tu-review-name:hover {
+        text-decoration: underline;
+      }
+      .tu-review-sub {
+        margin: 0.15rem 0 0;
+        font-size: 0.78rem;
+        line-height: 1.45;
         color: var(--muted);
       }
     </style>
