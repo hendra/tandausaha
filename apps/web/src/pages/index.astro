@@ -2,6 +2,7 @@
 export const prerender = true;
 import BaseHead from '../components/BaseHead.astro';
 import Icon from '../components/Icon.astro';
+import LogoMark from '../components/LogoMark.astro';
 import type { IconName } from '../lib/icons';
 import QrPattern from '../components/QrPattern.astro';
 import { BLOG_POSTS } from '../data/blog';
@@ -174,10 +175,7 @@ const orgSchema = {
       <header class="tu-header">
         <div class="tu-wrap tu-header-inner">
           <a href="#atas" aria-label="TandaUsaha - ke atas" class="tu-logo">
-            <span class="tu-logo-mark">
-              T
-              <span aria-hidden="true" class="tu-logo-dot"></span>
-            </span>
+            <LogoMark idPrefix="home-header" class="tu-logo-mark" />
             <span class="tu-logo-text">TandaUsaha</span>
           </a>
           <nav class="tu-nav" aria-label="Navigasi utama">
@@ -787,10 +785,7 @@ const orgSchema = {
         <div class="tu-wrap tu-footer-grid">
           <div>
             <span class="tu-logo">
-              <span class="tu-logo-mark">
-                T
-                <span aria-hidden="true" class="tu-logo-dot"></span>
-              </span>
+              <LogoMark idPrefix="home-footer" class="tu-logo-mark" />
               <span class="tu-logo-text tu-logo-text--light">TandaUsaha</span>
             </span>
             <p class="tu-footer-desc">

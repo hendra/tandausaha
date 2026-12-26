@@ -47,6 +47,7 @@ import { CreateWorkspaceModal } from "./components/CreateWorkspaceModal";
 // WhatsApp feature is intentionally hidden/disabled for now; keep implementation for future re-enable.
 const WHATSAPP_FEATURE_ENABLED = false;
 import { DashIcon, type DashIconName } from "./components/DashIcon";
+import { LogoMark } from "./components/LogoMark";
 
 type User = {
   id: string;
@@ -304,10 +305,7 @@ function DashboardShell({
         <div aria-hidden="true" className="sidebar-glow-tl" />
         <div aria-hidden="true" className="sidebar-glow-br" />
         <a className="brand" href={PUBLIC_APP_URL} target="_blank" rel="noopener noreferrer" aria-label="Buka website TandaUsaha">
-          <div className="brand-mark">
-            T
-            <span aria-hidden="true" className="brand-dot" />
-          </div>
+          <LogoMark className="brand-mark" size={40} />
           <div>
             <div className="brand-name">TandaUsaha</div>
             <span className="brand-tag">Dashboard usaha</span>
@@ -397,10 +395,7 @@ function DashboardShell({
             aria-label="Buka website TandaUsaha"
             style={{ display: "flex", alignItems: "center", gap: 10, color: "inherit", textDecoration: "none", minWidth: 0 }}
           >
-            <div className="brand-mark" style={{ width: 34, height: 34, fontSize: 16 }}>
-              T
-              <span aria-hidden="true" className="brand-dot" />
-            </div>
+            <LogoMark className="brand-mark" size={34} />
             <div style={{ minWidth: 0 }}>
               <div className="brand-name" style={{ fontSize: 15 }}>TandaUsaha</div>
               <span className="brand-tag" style={{ fontSize: 11 }}>{ws.role} · {ws.planId}</span>

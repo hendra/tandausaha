@@ -8,6 +8,7 @@ import {
 } from "@tandausaha/shared";
 import { api, PUBLIC_APP_URL } from "../api";
 import { requireSupabase } from "../lib/supabase";
+import { LogoMark } from "./LogoMark";
 import "../auth.css";
 
 function getError(err: unknown) {
@@ -28,11 +29,10 @@ function slugify(s: string) {
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="tu-auth-logo">
-      <span className="tu-auth-logo-mark">
-        T
-        <span aria-hidden="true" className="tu-auth-logo-dot" />
-      </span>
-      <span className="tu-auth-logo-text" style={{ color: light ? "#fff" : "var(--ink)" }}>
+      <LogoMark className="tu-auth-logo-mark" size={38} />
+      <span
+        className={`tu-auth-logo-text${light ? " tu-auth-logo-text--light" : ""}`}
+      >
         TandaUsaha
       </span>
     </span>

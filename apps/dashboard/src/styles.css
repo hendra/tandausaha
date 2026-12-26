@@ -142,28 +142,8 @@ img {
   text-decoration: none;
 }
 .brand-mark {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  background: linear-gradient(135deg, var(--brand), var(--violet));
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 18px;
-  color: #fff;
+  display: block;
   flex-shrink: 0;
-  box-shadow: 0 10px 20px rgba(10, 8, 36, 0.45);
-  overflow: hidden;
-}
-.brand-dot {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--amber-light);
 }
 .brand-name {
   font-weight: 800;

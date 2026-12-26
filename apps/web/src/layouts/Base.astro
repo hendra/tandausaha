@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import BaseHead from '../components/BaseHead.astro';
+import LogoMark from '../components/LogoMark.astro';
 import { PUBLIC_DASHBOARD_URL } from '../lib/env';
 const {
   title = 'TandaUsaha',
@@ -24,11 +25,8 @@ const dash = PUBLIC_DASHBOARD_URL;
     <header class="site-header">
       <div class="container nav">
         <a class="logo" href="/">
-          <span class="logo-mark">
-            T
-            <span aria-hidden="true" class="logo-dot"></span>
-          </span>
-          <span>TandaUsaha</span>
+          <LogoMark idPrefix="header" />
+          <span class="logo-text">TandaUsaha</span>
         </a>
         <nav class="nav-links" aria-label="Navigasi utama">
           <a class="nav-hide-xs" href="/#fitur">Fitur</a>
@@ -46,11 +44,8 @@ const dash = PUBLIC_DASHBOARD_URL;
       <div class="container footer-grid">
         <div>
           <div class="logo logo--light">
-            <span class="logo-mark">
-              T
-              <span aria-hidden="true" class="logo-dot"></span>
-            </span>
-            <span>TandaUsaha</span>
+            <LogoMark idPrefix="footer" />
+            <span class="logo-text">TandaUsaha</span>
           </div>
           <p class="footer-desc">
             TandaUsaha adalah platform identitas digital untuk UMKM, freelancer, dan bisnis lokal Indonesia:
