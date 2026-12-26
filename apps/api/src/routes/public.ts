@@ -232,8 +232,8 @@ publicRoutes.get("/business/:slug", async (c) => {
 
 publicRoutes.get("/business/:slug/qr.svg", async (c) => {
   const slug = c.req.param("slug").toLowerCase();
-  const res = await query<{ slug: string }>(
-    `SELECT bp.slug
+  const res = await query<{ slug: string; logo_key: string | null; logo_url: string | null }>(
+    `SELECT bp.slug, bp.logo_key, bp.logo_url
      FROM business_profiles bp
      JOIN workspaces w ON w.id = bp.workspace_id
      WHERE bp.slug=$1 AND bp.is_published=true AND w.suspended_at IS NULL AND w.deleted_at IS NULL`,
