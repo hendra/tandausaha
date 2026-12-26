@@ -94,14 +94,17 @@ const safeFacebookUrl = normalizeSocialUrl(business?.facebook, 'facebook');
 const safeInstagramUrl = normalizeSocialUrl(business?.instagram, 'instagram');
 const safeTiktokUrl = normalizeSocialUrl(business?.tiktok, 'tiktok');
 const safeThreadsUrl = normalizeSocialUrl(business?.threads, 'threads');
-const verificationLabel =
-  business?.verificationBadge === 'documents_reviewed'
-    ? 'Dokumen ditinjau TandaUsaha'
+const isUnclaimed = business?.claimStatus === 'unclaimed';
+const verificationLabel = isUnclaimed
+  ? 'Belum diklaim'
+  : business?.verificationBadge === 'documents_reviewed'
+    ? 'Terverifikasi'
     : business?.verificationBadge === 'contact_verified'
       ? 'Kontak terverifikasi'
       : 'Dinyatakan oleh pemilik usaha';
-const verificationToneClass =
-  business?.verificationBadge === 'documents_reviewed'
+const verificationToneClass = isUnclaimed
+  ? 'trust-badge--unclaimed'
+  : business?.verificationBadge === 'documents_reviewed'
     ? 'trust-badge--reviewed'
     : business?.verificationBadge === 'contact_verified'
       ? 'trust-badge--contact'

@@ -116,7 +116,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
           {
             type: "callout",
             title: "Tentang Verifikasi TandaUsaha",
-            text: "Badge hijau 'Dokumen ditinjau TandaUsaha' menunjukkan bahwa dokumen pendukung usaha Anda telah diperiksa oleh tim kami, membedakan profil Anda dari akun anonim.",
+            text: "Badge hijau 'Terverifikasi' menunjukkan bahwa dokumen pendukung usaha Anda telah diperiksa oleh tim kami, membedakan profil Anda dari akun anonim.",
           },
         ],
       },
@@ -303,11 +303,11 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
       },
       {
         id: "multi-workspace-untuk-usaha-berkembang",
-        heading: "Kelola Hingga 3 Usaha Berbeda dalam Satu Akun",
+        heading: "Kelola Banyak Usaha dalam Satu Akun",
         blocks: [
           {
             type: "p",
-            text: "Banyak pengusaha lokal menjalankan lebih dari satu lini usaha—misalnya kedai kopi, jasa katering, dan layanan servis. Pada paket Gratis TandaUsaha, satu akun dapat mengelola hingga 3 workspace terpisah lengkap dengan profil publik, katalog, dan penomoran invoice masing-masing.",
+            text: "Banyak pengusaha lokal menjalankan lebih dari satu lini usaha, misalnya kedai kopi, jasa katering, dan layanan servis. Pada paket Gratis TandaUsaha, satu akun dapat mengelola workspace tanpa batas, masing-masing dengan profil publik, katalog, dan penomoran invoice sendiri.",
           },
         ],
       },
@@ -382,7 +382,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
           {
             type: "ol",
             items: [
-              "Daftar akun gratis di dashboard TandaUsaha (1 akun bisa mengelola hingga 3 workspace usaha).",
+              "Daftar akun gratis di dashboard TandaUsaha (1 akun bisa mengelola banyak workspace usaha tanpa batas).",
               "Buka menu Profil bisnis, lalu isi informasi lengkap usaha: nama, kategori, deskripsi, lokasi, dan jam buka.",
               "Masukkan URL lengkap website usaha Anda (diawali https://) pada kolom Website di bagian Kontak & sosial media.",
               "Simpan perubahan dan klik Publikasikan agar halaman profil tandausaha.id/nama-usaha tayang, masuk Direktori Usaha, serta tercatat di sitemap.xml.",
@@ -403,7 +403,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
       },
       {
         q: "Berapa banyak website usaha yang bisa saya daftarkan dalam satu akun?",
-        a: "Pada paket Gratis TandaUsaha, satu akun dapat membuat hingga 3 workspace berbeda, sehingga Anda bisa mendaftarkan hingga 3 profil usaha beserta tautan websitenya masing-masing.",
+        a: "Pada paket Gratis TandaUsaha, satu akun dapat membuat workspace tanpa batas, sehingga Anda bisa mendaftarkan banyak profil usaha beserta tautan websitenya masing-masing.",
       },
       {
         q: "Bagaimana jika usaha saya belum memiliki website sendiri?",
@@ -515,7 +515,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
     faqs: [
       {
         q: "Platform identitas digital mana yang paling cocok untuk UMKM baru di Indonesia?",
-        a: "TandaUsaha sangat cocok untuk UMKM baru karena menyediakan paket Gratis (Rp0) yang sudah mencakup 3 workspace, profil bisnis publik, 10 item katalog per workspace, QR code SVG, direktori usaha, backlink website, dan 10 invoice PDF per bulan.",
+        a: "TandaUsaha sangat cocok untuk UMKM baru karena menyediakan paket Gratis (Rp0) yang sudah mencakup workspace, profil bisnis publik, item katalog, QR code SVG, direktori usaha, backlink website, dan invoice PDF tanpa batas per bulan.",
       },
       {
         q: "Apakah saya harus memilih salah satu saja atau bisa menggabungkannya?",
