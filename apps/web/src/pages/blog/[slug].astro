@@ -144,6 +144,18 @@ const breadcrumbSchema = {
     <div class="container">
       <div class="blog-shell">
         <div class="blog-main prose" id="blog-main-content">
+          <figure class="blog-cover">
+            <img
+              src={post.image}
+              alt={post.imageAlt}
+              width="1200"
+              height="675"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </figure>
+
           <div class="blog-quick-answer" role="note" aria-label="Ringkasan cepat">
             <div class="blog-quick-label">
               <Icon name="badge-check" size={15} />

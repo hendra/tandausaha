@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#eef0ff"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3346f0"/>
+      <stop offset="100%" stop-color="#7c2ae8"/>
+    </linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#14132e" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <circle cx="150" cy="110" r="190" fill="#10b981" fill-opacity="0.09"/>
+  <circle cx="1060" cy="560" r="230" fill="#7c3aed" fill-opacity="0.08"/>
+  <g opacity="0.22" stroke="#4f46e5" stroke-width="1">
+    <path d="M0 135H1200 M0 270H1200 M0 405H1200 M0 540H1200" stroke-dasharray="6 10"/>
+    <path d="M240 0V675 M480 0V675 M720 0V675 M960 0V675" stroke-dasharray="6 10"/>
+  </g>
+  
+    <g filter="url(#sh)">
+      <rect x="280" y="105" width="640" height="465" rx="28" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+    </g>
+    <g filter="url(#sh)">
+      <path d="M600 140 L710 185 V285 C710 365 658 425 600 455 C542 425 490 365 490 285 V185 Z" fill="url(#brand)"/>
+      <path d="M555 292 L586 323 L650 258" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="200" y="340" width="290" height="125" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="242" cy="385" r="18" fill="#fbbf24"/>
+      <rect x="275" y="375" width="175" height="14" rx="7" fill="#17172e"/>
+      <rect x="225" y="420" width="230" height="12" rx="6" fill="#cbd5e1"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="710" y="340" width="290" height="125" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="752" cy="385" r="18" fill="#10b981"/>
+      <path d="M744 385l6 6 11-11" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="785" y="375" width="175" height="14" rx="7" fill="#065f46"/>
+      <rect x="735" y="420" width="230" height="12" rx="6" fill="#cbd5e1"/>
+    </g>
+  
+</svg>

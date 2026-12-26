@@ -4,6 +4,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "link-bio-instagram-whatsapp-untuk-jualan-online",
     title: "Link Bio Instagram & WhatsApp: Satu Tautan untuk Profil, Katalog, dan Lokasi",
+    image: "/images/blog/link-bio-instagram-whatsapp-untuk-jualan-online.svg",
+    imageAlt: "Ilustrasi link bio Instagram dan WhatsApp dalam satu halaman profil",
     metaTitle: "Link Bio Instagram & WhatsApp Gratis untuk Jualan Online | TandaUsaha",
     description:
       "Ganti link bio biasa dengan halaman profil bisnis lengkap. Gabungkan WhatsApp, katalog produk, jam buka, dan Google Maps dalam satu tautan gratis di TandaUsaha.",
@@ -71,6 +73,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "cara-meningkatkan-kepercayaan-pelanggan-transaksi-online",
     title: "7 Cara Meningkatkan Kepercayaan Pelanggan Saat Bertransaksi Online",
+    image: "/images/blog/cara-meningkatkan-kepercayaan-pelanggan-transaksi-online.svg",
+    imageAlt: "Ilustrasi lencana verifikasi dan kepercayaan pelanggan saat transaksi online",
     metaTitle: "7 Cara Meningkatkan Kepercayaan Pelanggan Transaksi Online | TandaUsaha",
     description:
       "Pelanggan ragu transfer ke usaha baru? Terapkan 7 cara meningkatkan kepercayaan konsumen online: profil terverifikasi, alamat jelas, katalog transparan, dan invoice rapi.",
@@ -136,6 +140,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "direktori-usaha-lokal-cara-promosi-usaha-di-google",
     title: "Cara Promosi Usaha di Google Secara Organik Lewat Direktori Usaha Lokal",
+    image: "/images/blog/direktori-usaha-lokal-cara-promosi-usaha-di-google.svg",
+    imageAlt: "Ilustrasi pencarian direktori usaha lokal dan peta lokasi di Google",
     metaTitle: "Cara Promosi Usaha di Google Gratis Lewat Direktori Usaha | TandaUsaha",
     description:
       "Ingin usaha Anda lebih mudah ditemukan di Google? Pelajari cara promosi usaha di Google secara gratis dengan mengoptimalkan profil bisnis dan direktori usaha lokal.",
@@ -201,6 +207,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "qr-code-profil-usaha-untuk-kemasan-dan-kasir",
     title: "QR Code Profil Usaha: Cara Praktis Pasang di Kemasan, Meja Kasir, dan Kartu Nama",
+    image: "/images/blog/qr-code-profil-usaha-untuk-kemasan-dan-kasir.svg",
+    imageAlt: "Ilustrasi QR code profil usaha di meja kasir dan kemasan produk",
     metaTitle: "QR Code Profil Usaha Gratis untuk Kemasan & Kasir | TandaUsaha",
     description:
       "Manfaatkan QR Code profil usaha gratis untuk menghubungkan pelanggan offline ke katalog online dan WhatsApp Anda. Unduh format SVG tajam siap cetak di TandaUsaha.",
@@ -263,6 +271,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "identitas-digital-bisnis-tanpa-website-mahal",
     title: "Identitas Digital Bisnis Tanpa Website Mahal: Solusi Hemat untuk Usaha Baru",
+    image: "/images/blog/identitas-digital-bisnis-tanpa-website-mahal.svg",
+    imageAlt: "Ilustrasi identitas digital bisnis hemat tanpa website mahal",
     metaTitle: "Identitas Digital Bisnis Tanpa Website Mahal untuk UMKM | TandaUsaha",
     description:
       "Belum siap bayar domain, hosting, dan developer website? Bangun identitas digital bisnis lengkap dengan katalog, galeri, QR code, dan invoice PDF gratis di TandaUsaha.",
@@ -321,6 +331,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "cara-mendapatkan-backlink-gratis-untuk-website-umkm",
     title: "Cara Mendapatkan Backlink Gratis Berkualitas untuk Website UMKM",
+    image: "/images/blog/cara-mendapatkan-backlink-gratis-untuk-website-umkm.svg",
+    imageAlt: "Ilustrasi jaringan backlink gratis berkualitas untuk website UMKM",
     metaTitle: "Cara Mendapatkan Backlink Gratis untuk Website UMKM (Aman & SEO) | TandaUsaha",
     description:
       "Pelajari cara mendapatkan backlink gratis yang aman untuk website bisnis Anda. Daftarkan website usaha di profil bisnis & direktori TandaUsaha untuk memperkuat SEO lokal.",
@@ -407,6 +419,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: "5-platform-identitas-digital-terbaik-di-indonesia",
     title: "5 Platform Identitas Digital Terbaik di Indonesia untuk UMKM & Bisnis Lokal",
+    image: "/images/blog/5-platform-identitas-digital-terbaik-di-indonesia.svg",
+    imageAlt: "Ilustrasi perbandingan 5 platform identitas digital terbaik untuk UMKM Indonesia",
     metaTitle: "5 Platform Identitas Digital Terbaik di Indonesia (2026) | TandaUsaha",
     description:
       "Rekomendasi 5 platform identitas digital terbaik di Indonesia untuk UMKM: TandaUsaha, Google Business Profile, Lynk.id, Desty Page, dan Linktree. Bandingkan fitur & biayanya.",

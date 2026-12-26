@@ -4,6 +4,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: "cara-membuat-profil-bisnis-online-gratis-umkm",
     title: "Cara Membuat Profil Bisnis Online Gratis untuk UMKM dalam 5 Menit",
+    image: "/images/blog/cara-membuat-profil-bisnis-online-gratis-umkm.svg",
+    imageAlt: "Ilustrasi halaman profil bisnis online gratis untuk UMKM di TandaUsaha",
     metaTitle: "Cara Membuat Profil Bisnis Online Gratis UMKM (5 Menit) | TandaUsaha",
     description:
       "Panduan lengkap cara membuat profil bisnis online gratis tanpa coding atau domain berbayar. Tampilkan jam buka, lokasi, katalog, dan WhatsApp dalam satu tautan rapi.",
@@ -105,6 +107,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: "cara-membuat-katalog-produk-online-gratis-di-hp",
     title: "Cara Membuat Katalog Produk Online Gratis Lewat HP Tanpa Ribet",
+    image: "/images/blog/cara-membuat-katalog-produk-online-gratis-di-hp.svg",
+    imageAlt: "Ilustrasi katalog produk online gratis di layar HP",
     metaTitle: "Cara Membuat Katalog Produk Online Gratis Lewat HP | TandaUsaha",
     description:
       "Pelajari cara membuat katalog produk digital gratis langsung dari HP. Lengkap dengan foto, deskripsi, dan harga yang rapi untuk dibagikan ke WhatsApp dan Instagram.",
@@ -191,6 +195,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: "cara-membuat-invoice-pdf-gratis-di-hp",
     title: "Cara Membuat Invoice PDF Gratis di HP untuk UMKM & Freelancer",
+    image: "/images/blog/cara-membuat-invoice-pdf-gratis-di-hp.svg",
+    imageAlt: "Ilustrasi pembuatan invoice PDF gratis lewat HP",
     metaTitle: "Cara Membuat Invoice PDF Gratis di HP (Otomatis & Rapi) | TandaUsaha",
     description:
       "Panduan membuat invoice tagihan PDF profesional langsung dari HP secara gratis. Hitung subtotal otomatis, catat pembayaran, dan bagikan tautan invoice ke pelanggan.",
@@ -268,6 +274,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: "aplikasi-invoice-gratis-indonesia-untuk-umkm",
     title: "Aplikasi Invoice Gratis Indonesia untuk UMKM: Fitur Wajib Sebelum Memilih",
+    image: "/images/blog/aplikasi-invoice-gratis-indonesia-untuk-umkm.svg",
+    imageAlt: "Ilustrasi dashboard aplikasi invoice gratis Indonesia untuk UMKM",
     metaTitle: "Aplikasi Invoice Gratis Indonesia untuk UMKM & Jasa (2026) | TandaUsaha",
     description:
       "Ketahui kriteria memilih aplikasi invoice gratis Indonesia untuk UMKM: dukungan Rupiah, ekspor PDF, pelacakan status bayar, dan integrasi profil usaha.",
@@ -336,6 +344,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: "nota-penjualan-online-gratis-untuk-online-shop",
     title: "Nota Penjualan Online Gratis: Cara Buat Bukti Transaksi Rapi untuk Online Shop",
+    image: "/images/blog/nota-penjualan-online-gratis-untuk-online-shop.svg",
+    imageAlt: "Ilustrasi nota penjualan online dan status lunas untuk online shop",
     metaTitle: "Nota Penjualan Online Gratis untuk Online Shop & Jasa | TandaUsaha",
     description:
       "Cara membuat nota penjualan online gratis tanpa cetak kertas. Kirim bukti transaksi digital rapi dalam format PDF atau tautan online ke pelanggan WhatsApp Anda.",

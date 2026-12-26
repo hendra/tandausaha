@@ -61,9 +61,19 @@ const blogSchema = {
       </div>
 
       <div class="blog-grid" id="blog-grid">
-        {BLOG_POSTS.map((post) => (
+        {BLOG_POSTS.map((post, idx) => (
           <a class="blog-card" href={`/blog/${post.slug}`} data-blog-category={post.category}>
             <div class="blog-card-top">
+              <div class="blog-card-cover">
+                <img
+                  src={post.image}
+                  alt={post.imageAlt}
+                  width="1200"
+                  height="675"
+                  loading={idx < 3 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </div>
               <div class="blog-card-meta">
                 <span class="badge">{post.category}</span>
                 <span class="small muted">{post.readingMinutes} menit baca</span>

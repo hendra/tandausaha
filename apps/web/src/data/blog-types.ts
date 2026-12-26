@@ -22,6 +22,8 @@ export type BlogPost = {
   title: string;
   metaTitle: string;
   description: string;
+  image: string;
+  imageAlt: string;
   primaryKeyword: string;
   secondaryKeywords: string[];
   category: "Profil Bisnis" | "Katalog Digital" | "Invoice & Keuangan" | "Promosi & Kepercayaan";

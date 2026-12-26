@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#eef2ff"/>
+      <stop offset="100%" stop-color="#ecfdf5"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3346f0"/>
+      <stop offset="100%" stop-color="#7c2ae8"/>
+    </linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#14132e" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <circle cx="150" cy="110" r="190" fill="#4f46e5" fill-opacity="0.09"/>
+  <circle cx="1060" cy="560" r="230" fill="#7c3aed" fill-opacity="0.08"/>
+  <g opacity="0.22" stroke="#4f46e5" stroke-width="1">
+    <path d="M0 135H1200 M0 270H1200 M0 405H1200 M0 540H1200" stroke-dasharray="6 10"/>
+    <path d="M240 0V675 M480 0V675 M720 0V675 M960 0V675" stroke-dasharray="6 10"/>
+  </g>
+  
+    <g stroke="#4f46e5" stroke-width="4" stroke-dasharray="10 8" opacity="0.45">
+      <line x1="290" y1="190" x2="600" y2="340"/>
+      <line x1="290" y1="490" x2="600" y2="340"/>
+      <line x1="910" y1="190" x2="600" y2="340"/>
+      <line x1="910" y1="490" x2="600" y2="340"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="440" y="210" width="320" height="255" rx="26" fill="#fff" stroke="#4f46e5" stroke-width="3"/>
+      <rect x="440" y="210" width="320" height="64" rx="26" fill="url(#brand)"/>
+      <rect x="440" y="250" width="320" height="24" fill="url(#brand)"/>
+      <rect x="480" y="310" width="200" height="18" rx="9" fill="#17172e"/>
+      <rect x="480" y="346" width="240" height="12" rx="6" fill="#94a3b8"/>
+      <path d="M485 425 L545 390 L605 405 L695 345" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="695" cy="345" r="9" fill="#10b981"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="190" y="130" width="200" height="110" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="235" cy="185" r="22" fill="#eef0ff"/>
+      <rect x="272" y="172" width="90" height="12" rx="6" fill="#17172e"/>
+      <rect x="272" y="194" width="65" height="10" rx="5" fill="#94a3b8"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="190" y="435" width="200" height="110" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="235" cy="490" r="22" fill="#dcfce7"/>
+      <rect x="272" y="477" width="90" height="12" rx="6" fill="#17172e"/>
+      <rect x="272" y="499" width="65" height="10" rx="5" fill="#94a3b8"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="810" y="130" width="200" height="110" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="855" cy="185" r="22" fill="#f3e8ff"/>
+      <rect x="892" y="172" width="90" height="12" rx="6" fill="#17172e"/>
+      <rect x="892" y="194" width="65" height="10" rx="5" fill="#94a3b8"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="810" y="435" width="200" height="110" rx="20" fill="#fff" stroke="#e3e5f5" stroke-width="2"/>
+      <circle cx="855" cy="490" r="22" fill="#fef3c7"/>
+      <rect x="892" y="477" width="90" height="12" rx="6" fill="#17172e"/>
+      <rect x="892" y="499" width="65" height="10" rx="5" fill="#94a3b8"/>
+    </g>
+  
+</svg>

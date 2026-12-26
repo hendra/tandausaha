@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
 import { BUSINESS_CATEGORIES } from '@tandausaha/shared';
 import { fetchApi } from '../lib/api';
 const q = Astro.url.searchParams.get('q') ?? '';
@@ -52,11 +53,16 @@ try {
         </div>
       ) : (
         <div class="dir-grid">
-          {data.items.map((item: any, idx: number) => (
-            <a class="dir-card" href={`/${item.slug}`} style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
-              <div>
-                {item.coverUrl ? (
-                  <div class="dir-card-cover">
+          {data.items.map((item: any, idx: number) => {
+            const isVerified =
+              (item.verificationBadge === 'documents_reviewed' || item.verificationBadge === 'contact_verified') &&
+              item.claimStatus !== 'unclaimed';
+            const summary = (item.tagline || item.description || '').trim();
+            return (
+            <a class="dir-card" href={`/${item.slug}`}>
+              <div class="dir-card-body">
+                <div class={`dir-card-cover${item.coverUrl ? '' : ' dir-card-cover--fallback'}`}>
+                  {item.coverUrl && (
                     <img
                       src={item.coverUrl}
                       alt={`Sampul ${item.name}`}
@@ -66,49 +72,53 @@ try {
                       fetchpriority={idx === 0 ? 'high' : undefined}
                       decoding="async"
                     />
-                  </div>
-                ) : (
-                  <div class="dir-card-cover dir-card-cover--fallback" aria-hidden="true" />
-                )}
-                <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+                  )}
+                  {isVerified && (
+                    <span class="dir-card-verified">
+                      <Icon name="badge-check" size={14} />
+                      <span>Terverifikasi</span>
+                    </span>
+                  )}
+                </div>
+                <div class="dir-card-head">
                   {item.logoUrl ? (
                     <img
+                      class="dir-card-logo"
                       src={item.logoUrl}
                       alt={item.name}
                       width="48"
                       height="48"
                       loading={idx < 3 ? 'eager' : 'lazy'}
                       decoding="async"
-                      style="width:48px;height:48px;border-radius:12px;object-fit:cover;border:1px solid var(--line);flex-shrink:0"
                     />
                   ) : (
-                    <div
-                      aria-hidden="true"
-                      style="width:48px;height:48px;border-radius:12px;background:var(--brand-soft);display:grid;place-items:center;font-weight:800;font-size:18px;color:var(--brand-dark);flex-shrink:0"
-                    >
+                    <div class="dir-card-logo dir-card-logo--fallback" aria-hidden="true">
                       {(item.name?.trim()[0] || 'T').toUpperCase()}
                     </div>
                   )}
-                  <div style="min-width:0">
-                    <div style="font-weight:800;font-size:16px;line-height:1.25;overflow-wrap:anywhere">{item.name}</div>
-                    <div class="small muted" style="margin-top:2px">
+                  <div class="dir-card-title-wrap">
+                    <div class="dir-card-title">{item.name}</div>
+                    <div class="dir-card-meta">
                       {item.category || 'Usaha'}{item.location ? ` · ${item.location}` : ''}
                     </div>
                   </div>
                 </div>
-                <p class="small muted" style="margin:0;line-height:1.55">
-                  {(item.tagline || item.description || '').slice(0, 120) || 'Profil bisnis di TandaUsaha.'}
-                  {(item.tagline || item.description || '').length > 120 ? '…' : ''}
+                <p class="dir-card-desc">
+                  {summary || 'Profil bisnis di TandaUsaha.'}
                 </p>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)">
-                <span class="badge">{item.catalogCount} item</span>
-                {item.verificationBadge === 'documents_reviewed' && (
-                  <span class="badge badge-green">Dokumen ditinjau</span>
-                )}
+              <div class="dir-card-foot">
+                <div class="dir-card-badges">
+                  <span class="badge">{item.catalogCount} item</span>
+                  {item.claimStatus === 'unclaimed' && (
+                    <span class="badge dir-badge-unclaimed">Belum diklaim</span>
+                  )}
+                </div>
+                <span class="dir-card-cta">Lihat profil →</span>
               </div>
             </a>
-          ))}
+            );
+          })}
         </div>
       )}
 
