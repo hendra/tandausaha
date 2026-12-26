@@ -48,7 +48,9 @@ workspaceRoutes.post("/", zValidator("json", createWorkspaceSchema), async (c) =
       {
         ok: false,
         error: {
-          message: `Batas workspace paket Gratis tercapai (maksimal ${maxWorkspaces} workspace).`,
+          message: maxWorkspaces >= 999999
+            ? "Batas workspace paket Gratis tercapai."
+            : `Batas workspace paket Gratis tercapai (maksimal ${maxWorkspaces} workspace).`,
         },
       },
       403,
@@ -161,7 +163,10 @@ workspaceRoutes.post(
           {
             ok: false,
             error: {
-              message: `Batas anggota paket ${plan.name} tercapai (maksimal ${plan.limits.maxMembers} anggota untuk seluruh workspace).`,
+              message:
+                plan.limits.maxMembers >= 999999
+                  ? `Batas anggota paket ${plan.name} tercapai.`
+                  : `Batas anggota paket ${plan.name} tercapai (maksimal ${plan.limits.maxMembers} anggota untuk seluruh workspace).`,
             },
           },
           400,

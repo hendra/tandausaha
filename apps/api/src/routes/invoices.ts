@@ -167,7 +167,10 @@ invoiceRoutes.post("/", requireWorkspaceMember(["owner", "admin", "member"]), as
       {
         ok: false,
         error: {
-          message: `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai (${limit.limit}).`,
+          message:
+            limit.limit >= 999999
+              ? `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai.`
+              : `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai (${limit.limit}).`,
         },
       },
       403,
@@ -375,7 +378,10 @@ invoiceRoutes.post(
         {
           ok: false,
           error: {
-            message: `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai (${limit.limit}).`,
+            message:
+            limit.limit >= 999999
+              ? `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai.`
+              : `Batas invoice bulan ini untuk paket ${limit.plan.name} tercapai (${limit.limit}).`,
           },
         },
         403,

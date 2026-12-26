@@ -26,7 +26,10 @@ catalogRoutes.post("/", requireWorkspaceMember(["owner", "admin"]), async (c) =>
       {
         ok: false,
         error: {
-          message: `Batas katalog paket ${limit.plan.name} tercapai (${limit.limit} item).`,
+          message:
+            limit.limit >= 999999
+              ? `Batas katalog paket ${limit.plan.name} tercapai.`
+              : `Batas katalog paket ${limit.plan.name} tercapai (${limit.limit} item).`,
         },
       },
       403,

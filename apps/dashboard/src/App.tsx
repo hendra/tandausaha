@@ -289,8 +289,8 @@ function DashboardShell({
     { to: "/profil-saya", label: "Profil saya", icon: "user" },
   ];
   const openCreateWorkspace = () => {
-    if (me.workspaces.length >= 3) {
-      toast.error("Batas workspace paket Gratis tercapai (maksimal 3 workspace).");
+    if (me.workspaces.length >= 999999) {
+      toast.error("Batas workspace paket Gratis tercapai.");
       return;
     }
     setCreateWorkspaceOpen(true);

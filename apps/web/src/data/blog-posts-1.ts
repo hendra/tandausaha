@@ -87,7 +87,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     faqs: [
       {
         q: "Apakah membuat profil bisnis online di TandaUsaha benar-benar gratis?",
-        a: "Ya. Paket Gratis TandaUsaha mencakup hingga 3 workspace, 2 anggota untuk seluruh workspace, 10 item katalog per workspace, 10 invoice per bulan, ekspor PDF, dan halaman profil publik + QR code tanpa biaya berlangganan.",
+        a: "Ya. Paket Gratis TandaUsaha mencakup workspace, anggota, item katalog, dan invoice tanpa batas, ekspor PDF, serta halaman profil publik + QR code tanpa biaya berlangganan.",
       },
       {
         q: "Apakah perlu punya website atau domain sendiri terlebih dahulu?",
@@ -175,7 +175,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     faqs: [
       {
         q: "Berapa banyak item katalog yang bisa ditambahkan di paket Gratis?",
-        a: "Anda dapat menambahkan hingga 10 item katalog aktif per workspace pada paket Gratis, dan Anda bisa mengelola hingga 3 workspace berbeda.",
+        a: "Pada paket Gratis, Anda dapat menambahkan item katalog aktif tanpa batas per workspace, dan Anda bisa mengelola workspace tanpa batas.",
       },
       {
         q: "Apakah gambar katalog bisa diklik untuk dilihat ukuran penuh?",
@@ -254,7 +254,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     faqs: [
       {
         q: "Apakah ekspor invoice PDF di TandaUsaha berbayar?",
-        a: "Tidak. Fitur ekspor PDF invoice aktif dan gratis pada paket Gratis (hingga 10 invoice terbit per bulan per workspace).",
+        a: "Tidak. Fitur ekspor PDF invoice aktif dan gratis pada paket Gratis dengan jumlah invoice tanpa batas per bulan.",
       },
       {
         q: "Bisakah saya mencatat pembayaran cicilan atau DP pada invoice?",
@@ -328,11 +328,11 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     faqs: [
       {
         q: "Apakah TandaUsaha bisa digunakan untuk usaha jasa seperti servis AC atau desain?",
-        a: "Sangat cocok. Anda bisa membuat hingga 3 workspace untuk usaha berbeda, mencatat jasa di katalog atau langsung di baris invoice, dan mengunduh PDF tagihan untuk klien.",
+        a: "Sangat cocok. Anda bisa membuat workspace tanpa batas untuk usaha berbeda, mencatat jasa di katalog atau langsung di baris invoice, dan mengunduh PDF tagihan untuk klien.",
       },
       {
         q: "Apakah staf saya bisa ikut membuat invoice tanpa menjadi pemilik akun?",
-        a: "Ya. Paket Gratis mendukung 2 anggota untuk seluruh workspace dengan peran (owner, admin, member) yang dapat diatur di menu Tim & akses.",
+        a: "Ya. Paket Gratis mendukung anggota tanpa batas untuk seluruh workspace dengan peran (owner, admin, member) yang dapat diatur di menu Tim & akses.",
       },
     ],
     relatedSlugs: [
